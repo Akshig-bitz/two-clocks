@@ -1,0 +1,5 @@
+.DS_Store
+*.zip
+public-inputs.json
+__pycache__/
+results/dev*.json
