@@ -149,18 +149,21 @@ class FastQwen:
             return mod(x)
         return torch.cat([mod(x[i:i + 1]) for i in range(x.shape[0])], 0)
 
-    @staticmethod
-    def _norm(mod, x, exact):
+    NORM_GROUP = 3      # rows per mean-of-squares call; measured exact on the T4 for 1-3 rows
+
+    def _norm(self, mod, x, exact):
         """RMSNorm exactly as transformers computes it.  exact=True and B>1: the one sum in it
-        (the mean of squares) is taken row by row; measured on the T4, a batched mean is added
-        up in a different order from 4 rows on.  Everything else is element by element."""
+        (the mean of squares) is taken for at most NORM_GROUP rows per call; measured on the T4,
+        a mean over 4 or more rows is added up in a different order than over one row, while
+        1-3 rows match.  Everything else is element by element."""
         B = x.shape[0]
         if not exact or B == 1:
             return mod(x)
         dt = x.dtype
         h = x.to(torch.float32)
         sq = h.pow(2)
-        var = torch.cat([sq[i:i + 1].mean(-1, keepdim=True) for i in range(B)], 0)
+        g = max(1, int(self.NORM_GROUP))
+        var = torch.cat([sq[i:i + g].mean(-1, keepdim=True) for i in range(0, B, g)], 0)
         h = h * torch.rsqrt(var + mod.variance_epsilon)
         return mod.weight * h.to(dt)
 
@@ -264,9 +267,20 @@ class FastQwen:
         for li in range(self.n_layers):
             q, k, v = self._pre(li, x, cos, sin, exact)
             outs = []
-            for i in range(B):                              # attention stays per request
-                K, V = kvs[i].append(li, k[i:i + 1], v[i:i + 1], pasts[i])
-                outs.append(self._sdpa(q[i:i + 1], K, V, pasts[i]))
+            if B == 1:
+                K, V = kvs[0].append(li, k, v, pasts[0])
+                outs.append(self._sdpa(q, K, V, pasts[0]))
+            else:
+                # store every request's new K and V with ONE call (plain copies, so exact),
+                # instead of two calls per request
+                dst = [kv.buf[li, 0, :, :, p:p + 1] for kv, p in zip(kvs, pasts)] + \
+                      [kv.buf[li, 1, :, :, p:p + 1] for kv, p in zip(kvs, pasts)]
+                src = [k[i:i + 1] for i in range(B)] + [v[i:i + 1] for i in range(B)]
+                torch._foreach_copy_(dst, src)
+                for i in range(B):                          # attention stays per request
+                    kb = kvs[i].buf
+                    outs.append(self._sdpa(q[i:i + 1], kb[li, 0, :, :, :pasts[i] + 1],
+                                           kb[li, 1, :, :, :pasts[i] + 1], pasts[i]))
             x = self._post(li, x, outs[0] if B == 1 else torch.cat(outs, 0), exact)
         logits, tok = self._head(x, exact)
         return (tok, logits) if return_logits else tok

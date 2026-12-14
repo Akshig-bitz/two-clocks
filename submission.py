@@ -1,29 +1,23 @@
+"""Judge adapter. `make_engine(context, variant)` returns a fresh engine object.
+
+optimized : exact batched decode + layer-split prefill with a time budget + prefix reuse
+ablation  : the same engine with ONLY batched decode switched off (one request per forward)
+"""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Literal, Protocol, TypedDict
+import os
+import sys
 
-if TYPE_CHECKING:
-    from transformers import Qwen2ForCausalLM
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:                     # find engine.py wherever the judge imports us from
+    sys.path.insert(0, _HERE)
 
-
-class Request(TypedDict):
-    request_id: str
-    arrival_ms: float
-    prompt_ids: list[int]
-    output_tokens: int
+from engine import OptimizedEngine            # noqa: E402
 
 
-class Engine(Protocol):
-    def step(self, arrivals: list[Request], emit: Callable[[str, int], None]) -> None: ...
-
-
-class Context(Protocol):
-    target: Qwen2ForCausalLM
-    device: str
-    eos_id: int
-    max_active: int
-
-
-def make_engine(context: Context, variant: Literal["optimized", "ablation"]) -> Engine:
-    """Use context.target, context.device, context.eos_id and context.max_active."""
-    raise NotImplementedError("Implement the optimized and ablation variants.")
+def make_engine(context, variant, **options):
+    if variant == "optimized":
+        return OptimizedEngine(context, **{"decode_mode": "exact", **options})
+    if variant == "ablation":
+        return OptimizedEngine(context, **{**options, "decode_mode": "single"})
+    raise ValueError(f"unknown variant {variant!r}")
