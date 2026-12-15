@@ -4,13 +4,14 @@ Usage (Colab T4, repo root):  python tools/diagnostics/eb_all.py"""
 import json, sys, random
 import torch
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 from engine import FastQwen
-from run_practice import load_context
+from run_practice import ensure_inputs, load_context
 
 ctx = load_context()
 m, dev = ctx.target, ctx.device
-inp = json.load(open("/content/two-clocks/public-inputs.json"))
+inp = ensure_inputs(ROOT / "public-inputs.json")
 prompts = [r["prompt_ids"] for r in inp["burst"] + inp["pressure"]][:8]
 
 def bmm_rows(mod, x):
