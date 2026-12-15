@@ -19,7 +19,9 @@ Every mechanism here is built so that the committed tokens stay identical to the
    operations run on the same shapes, so the result is bit-identical; only *when* changes.
 3. Time-budget scheduler.  The engine measures how long decode steps and prefill layers
    take and fills each step with as many prefill layers as fit into
-   `gap_factor x (decode time)`.  With nothing decoding it prefills for up to `idle_ms`.
+   `gap_factor x (decode time)`, but never less than `min_step_ms` in total, so prefill is not
+   starved while only a few requests are decoding.  With nothing decoding it prefills for up to
+   `idle_ms`.
    Prefill is served in arrival order.
 4. Prefix reuse (`prefix_cache=1`).  Attention state at every 128-token boundary and the
    first token of each complete prompt are remembered; a later request with the same leading
@@ -394,7 +396,7 @@ class _Req:
 
 
 class OptimizedEngine:
-    def __init__(self, context, decode_mode="exact", gap_factor=2.0, idle_ms=80.0,
+    def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=0.0,
                  chunk=PREFILL_CHUNK, prefix_cache=1, cache_tokens=32768, prewarm=1,
                  record_trace=1):
         assert decode_mode in ("exact", "batched", "single")
@@ -403,6 +405,7 @@ class OptimizedEngine:
         self.max_active = int(context.max_active)
         self.decode_mode, self.chunk = decode_mode, int(chunk)
         self.gap_factor, self.idle_ms = float(gap_factor), float(idle_ms)
+        self.min_step_ms = float(min_step_ms)
         costs = warm_up(self.fast, self.max_active) if int(prewarm) else None
         self.decode_ms = dict(costs["decode_ms"]) if costs else {}
         self.layer_ms = {"full": costs["layer_ms_full"] if costs else 1.0,
@@ -595,6 +598,7 @@ class OptimizedEngine:
             if n_dec:                                           # 2) prefill within the gap budget
                 single = self.decode_mode == "single"
                 target = self.gap_factor * self._est_decode(1 if single else n_dec) * (n_dec if single else 1)
+                target = max(target, self.min_step_ms)
                 budget = max(target - dec_ms, 0.0)
             else:
                 budget = self.idle_ms
