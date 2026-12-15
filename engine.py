@@ -396,7 +396,7 @@ class _Req:
 
 
 class OptimizedEngine:
-    def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=0.0,
+    def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=130.0,
                  chunk=PREFILL_CHUNK, prefix_cache=1, cache_tokens=32768, prewarm=1,
                  record_trace=1):
         assert decode_mode in ("exact", "batched", "single")
