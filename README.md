@@ -127,8 +127,6 @@ python run_trace.py --trace traces/variant-a.json --baseline   # T4: a workload 
 | `docs/` | Problem statement and scoring rules from the participant kit |
 | `report.pdf` | Project report |
 
-## Credits and AI assistance
+## Credits
 
-The kit (problem statement, `benchmark/`, `public-workloads.json`, `adapter-canary.json`, notebook) was
-provided by IICPC. The code in this repository was written with AI assistance (Claude / Claude Code);
-see the report for the full list of contributions.
+The kit (problem statement, benchmark/, public-workloads.json, adapter-canary.json, notebook) was provided by IICPC. Contributions, reused code and the tools used are listed in the report.
