@@ -20,8 +20,11 @@ Every mechanism here is built so that the committed tokens stay identical to the
 3. Time-budget scheduler.  The engine measures how long decode steps and prefill layers
    take and fills each step with as many prefill layers as fit into
    `gap_factor x (decode time)`, but never less than `min_step_ms` in total, so prefill is not
-   starved while only a few requests are decoding.  With nothing decoding it prefills for up to
-   `idle_ms`.
+   starved while only a few requests are decoding (and, if set, never more than `max_step_ms`).
+   With `plan_next=1` the prefill budget is planned against the *next* decode pass, which is what
+   ends the gap a stream sees: budget = target - est_decode(writers next step), and each prompt
+   that finishes during the prefill (and so joins the next pass) uses up the extra decode time it
+   adds.  With nothing decoding it prefills for up to `idle_ms`.
    Prefill is served in arrival order.
 4. Prefix reuse (`prefix_cache=1`).  Attention state at every 128-token boundary and the
    first token of each complete prompt are remembered; a later request with the same leading
@@ -397,6 +400,7 @@ class _Req:
 
 class OptimizedEngine:
     def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=130.0,
+                 max_step_ms=0.0, plan_next=0,
                  chunk=PREFILL_CHUNK, prefix_cache=1, cache_tokens=32768, prewarm=1,
                  record_trace=1):
         assert decode_mode in ("exact", "batched", "single")
@@ -406,6 +410,7 @@ class OptimizedEngine:
         self.decode_mode, self.chunk = decode_mode, int(chunk)
         self.gap_factor, self.idle_ms = float(gap_factor), float(idle_ms)
         self.min_step_ms = float(min_step_ms)
+        self.max_step_ms, self.plan_next = float(max_step_ms), bool(int(plan_next))
         costs = warm_up(self.fast, self.max_active) if int(prewarm) else None
         self.decode_ms = dict(costs["decode_ms"]) if costs else {}
         self.layer_ms = {"full": costs["layer_ms_full"] if costs else 1.0,
@@ -525,7 +530,7 @@ class OptimizedEngine:
                 return r
         return None
 
-    def _prefill(self, budget_ms, emit):
+    def _prefill(self, budget_ms, emit, n_next=None):
         """spend about budget_ms on prefill layers; at least one layer if any prefill exists."""
         spent, layers = 0.0, 0
         while True:
@@ -568,6 +573,10 @@ class OptimizedEngine:
                         self._remember("f", tuple(r.prompt), r.kv, r.pos, tok)
                 if final:
                     self._commit(r, tok, emit)
+                    if n_next is not None and n_next < self.max_active:
+                        # this request joins the next decode pass and makes it longer
+                        budget_ms -= self._est_decode(n_next + 1) - (self._est_decode(n_next) if n_next else 0.0)
+                        n_next += 1
             else:
                 _sync(self.dev)
             dt = (time.perf_counter() - ts) * 1e3
@@ -599,10 +608,17 @@ class OptimizedEngine:
                 single = self.decode_mode == "single"
                 target = self.gap_factor * self._est_decode(1 if single else n_dec) * (n_dec if single else 1)
                 target = max(target, self.min_step_ms)
-                budget = max(target - dec_ms, 0.0)
+                if self.max_step_ms > 0:
+                    target = min(target, self.max_step_ms)
+                if self.plan_next and not single:
+                    n_next = sum(1 for r in self.active if not r.done and not r.prefilling)
+                    budget = max(target - (self._est_decode(n_next) if n_next else 0.0), 0.0)
+                else:
+                    n_next = None
+                    budget = max(target - dec_ms, 0.0)
             else:
-                budget = self.idle_ms
-            layers, pre_ms = self._prefill(budget, emit)
+                budget, n_next = self.idle_ms, None
+            layers, pre_ms = self._prefill(budget, emit, n_next)
             self.active = [r for r in self.active if not r.done]
             step_ms = (time.perf_counter() - t_step) * 1e3
             self.counters["max_step_ms"] = max(self.counters["max_step_ms"], step_ms)

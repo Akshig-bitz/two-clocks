@@ -43,14 +43,15 @@ def load_context():
 
 def factory_for(variant, context):
     """variant = baseline | optimized | ablation, optionally with integer options,
-    e.g. optimized:gap_factor=3,idle_ms=60  (used to compare settings in one GPU session)."""
+    e.g. optimized:gap_factor=3+idle_ms=60  (several options joined by '+', because ','
+    separates variants; used to compare settings in one GPU session)."""
     name, _, opts = variant.partition(":")
     def val(v):
         try:
             return float(v)
         except ValueError:
             return v
-    kw = {k: val(v) for k, v in (p.split("=") for p in opts.split(",") if p)}
+    kw = {k: val(v) for k, v in (p.split("=") for p in opts.replace("+", ",").split(",") if p)}
     if name == "baseline":
         return lambda: BaselineEngine(context)
     import submission

@@ -67,7 +67,14 @@ def main():
             make = factory_for(variant, context)
             warmup(make)
             engine = make()
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+                torch.cuda.reset_peak_memory_stats()
             trial = replay(engine, requests, pressure=pressure)
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+                trial["peak_allocated_mib"] = torch.cuda.max_memory_allocated() / 2**20
             m = show(name, variant, trial, requests, oracle, pressure)
             counters = getattr(engine, "counters", {})
             if counters:

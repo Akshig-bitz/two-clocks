@@ -22,6 +22,7 @@ VARIANTS = {
     "one_layer_per_step": lambda c: OptimizedEngine(c, gap_factor=0, idle_ms=0),
     "big_budget": lambda c: OptimizedEngine(c, gap_factor=20, idle_ms=500),
     "min_step": lambda c: OptimizedEngine(c, gap_factor=1.25, min_step_ms=150),
+    "plan_next": lambda c: OptimizedEngine(c, plan_next=1, max_step_ms=160),
     "no_prefix": lambda c: OptimizedEngine(c, prefix_cache=0),
     "plain_batched": lambda c: OptimizedEngine(c, decode_mode="batched"),
     "baseline": lambda c: BaselineEngine(c),

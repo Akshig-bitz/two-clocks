@@ -11,7 +11,7 @@ W = json.load(open(Path(__file__).resolve().parent.parent / 'public-workloads.js
 DEC = {1: 35, 2: 54, 3: 67, 4: 78, 5: 92, 6: 108, 7: 126, 8: 146}
 LAYER, NL, CH = 1.45, 28, 128
 
-def run(reqs, pressure, policy, order='fifo', admit_hits=False):
+def run(reqs, pressure, policy, order='fifo', admit_hits=False, v2=None):
     t, done_ids, commits = 0.0, set(), {r['request_id']: [] for r in reqs}
     steady = [r['request_id'] for r in reqs if r.get('steady')]
     trig = None
@@ -59,7 +59,12 @@ def run(reqs, pressure, policy, order='fifo', admit_hits=False):
         dms = DEC[n] if n else 0.0
         t += dms
         for q in dec: commit(q, t)
-        budget = policy(n, dms) if n else 80.0
+        m = [sum(1 for q in dec if not q.get('done'))]
+        if v2 and n:
+            G = v2(n)
+            budget = max(G - DEC.get(m[0], 0.0), 0.0) if m[0] else G - 0
+        else:
+            budget = policy(n, dms) if n else 80.0
         spent, layers = 0.0, 0
         while True:
             cand = [q for q in active if q['pre'] and not q.get('done')]
@@ -87,6 +92,8 @@ def run(reqs, pressure, policy, order='fifo', admit_hits=False):
                 prefix_avail[r['topic']] = max(prefix_avail.get(r['topic'], 0), q['pos'])
                 if q['pos'] >= r['prompt_tokens']:
                     finished_full[key] = True; q['pre'] = False; commit(q, t)
+                    if v2 and n and m[0] < 8:
+                        budget -= DEC[m[0] + 1] - DEC.get(m[0], 0.0); m[0] += 1
             if spent >= budget: break
         active = [q for q in active if not q.get('done')]
         trace.append((t0, n, dms, layers, t - t0))
@@ -100,8 +107,17 @@ def run(reqs, pressure, policy, order='fifo', admit_hits=False):
 def gf(g, floor=0.0):
     return lambda n, d: max(max(g * DEC[n], floor) - d, 0.0)
 
+def plan(g, floor=0.0, cap=1e9):
+    """plan_next=1: step length target, the budget is planned against the next decode pass"""
+    return lambda n: min(max(g * DEC[n], floor), cap)
+
 if __name__ == '__main__':
-    for name, pol in [('gap_factor 2', gf(2)), ('gap_factor 1.5', gf(1.5)), ('gap_factor 1.25', gf(1.25)),
-                      ('1.25 + min 130 ms', gf(1.25, 130)), ('1.25 + min 150 ms', gf(1.25, 150))]:
-        b = run(W['burst'], False, pol); p = run(W['pressure'], True, pol)
-        print(f"{name:18s} burst p95 TTFT {b[0]:7.0f}  pressure worst-gap p95 {p[0]:6.1f}  (makespans {b[1]:.0f}/{p[1]:.0f})")
+    rows = [('gap_factor 2', dict(policy=gf(2))), ('gap_factor 1.5', dict(policy=gf(1.5))),
+            ('gap_factor 1.25', dict(policy=gf(1.25))),
+            ('1.25 + min 130 ms', dict(policy=gf(1.25, 130))),
+            ('1.25 + min 150 ms', dict(policy=gf(1.25, 150))),
+            ('plan_next, min 130', dict(policy=None, v2=plan(1.25, 130))),
+            ('plan_next, min 130, max 160', dict(policy=None, v2=plan(1.25, 130, 160)))]
+    for name, kw in rows:
+        b = run(W['burst'], False, **kw); p = run(W['pressure'], True, **kw)
+        print(f"{name:28s} burst p95 TTFT {b[0]:7.0f}  pressure worst-gap p95 {p[0]:6.1f}  (makespans {b[1]:.0f}/{p[1]:.0f})")
