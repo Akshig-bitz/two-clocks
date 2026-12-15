@@ -1,0 +1,52 @@
+"""Write extra Burst / Streaming-Pressure traces that differ from the public ones, to check that the
+engine's gains and exactness are not specific to the public workload (the judges also use a private
+set).  They use the public text records, so `run_trace.py` tokenizes them like the public trace.
+
+Usage:   python tools/make_variant_traces.py            (writes traces/variant-*.json)
+Then:    python run_trace.py --trace traces/variant-a.json --baseline --out results/live_variant_a.json
+"""
+import json
+import random
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def burst(rng, n, prompt_choices, out_range, spread_ms):
+    return [dict(request_id=f"b{i}", arrival_ms=rng.randrange(0, spread_ms + 1, 20),
+                 prompt_tokens=rng.choice(prompt_choices), output_tokens=rng.randint(*out_range),
+                 topic=rng.randrange(8)) for i in range(n)]
+
+
+def pressure(rng, steady_out, n_long, long_choices, long_out, spread_ms):
+    reqs = [dict(request_id=f"s{i}", arrival_ms=0, prompt_tokens=128, output_tokens=steady_out,
+                 topic=rng.randrange(8), steady=True) for i in range(4)]
+    reqs += [dict(request_id=f"p{i}", arrival_ms=rng.randrange(0, spread_ms + 1, 20),
+                  prompt_tokens=rng.choice(long_choices), output_tokens=rng.randint(*long_out),
+                  topic=rng.randrange(8)) for i in range(n_long)]
+    return reqs
+
+
+def main():
+    public = json.loads((ROOT / "public-workloads.json").read_text())
+    base = {"common": public["common"], "records": public["records"]}
+    rng = random.Random(2026)
+    variants = {
+        # more, shorter requests arriving over a longer window, longer answers
+        "a": dict(burst=burst(rng, 16, [64, 128, 192, 256, 384], (16, 40), 400),
+                  pressure=pressure(rng, 48, 6, [384, 512, 640], (8, 24), 200)),
+        # fewer, longer prompts; long requests trickle in over 600 ms
+        "b": dict(burst=burst(rng, 10, [256, 512, 640, 768], (8, 32), 160),
+                  pressure=pressure(rng, 64, 8, [640, 768], (12, 16), 600)),
+        # everything at once: 20 requests in the burst, 10 long prompts at the trigger
+        "c": dict(burst=burst(rng, 20, [96, 128, 256, 512], (12, 24), 0),
+                  pressure=pressure(rng, 40, 10, [512, 768], (8, 16), 0)),
+    }
+    for name, v in variants.items():
+        path = ROOT / "traces" / f"variant-{name}.json"
+        path.write_text(json.dumps({**base, **v}, indent=1))
+        print("wrote", path.relative_to(ROOT), f"(burst {len(v['burst'])}, pressure {len(v['pressure'])})")
+
+
+if __name__ == "__main__":
+    main()

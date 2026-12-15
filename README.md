@@ -100,6 +100,9 @@ python probe.py                       # T4: per-forward timings and numerics mea
 python tests/row_invariance.py        # T4: which operations round differently when batched
 python tests/exact_batching.py        # T4: batch of 1-row products vs one row alone
 python tools/schedule_sim.py          # CPU: scheduler model, compares settings in seconds
+python tools/diagnostics/eb_all.py    # T4: per-operation exactness of batched decode, B=2..8
+python tools/diagnostics/norm_diff.py # T4: which non-matrix steps differ when batched
+python run_trace.py --trace traces/variant-a.json --baseline   # T4: a workload unlike the public one
 ```
 
 ## Files
@@ -116,6 +119,8 @@ python tools/schedule_sim.py          # CPU: scheduler model, compares settings 
 | `make_figures.py` | Report figures from a run file |
 | `traces/` | Rehearsal trace for the live check |
 | `probe.py` | Timing and numerics measurements |
+| `tools/make_variant_traces.py`, `traces/variant-*.json` | Extra Burst / Pressure traces unlike the public ones, to check that gains and exactness carry over |
+| `tools/diagnostics/` | T4 scripts that located each source of batched-vs-single differences (per-op table for B=2..8, RMSNorm) |
 | `tools/schedule_sim.py` | Offline model of the scheduler (measured T4 costs) used to shortlist settings before GPU runs |
 | `tests/` | CPU and GPU tests |
 | `results/` | Raw outputs |
