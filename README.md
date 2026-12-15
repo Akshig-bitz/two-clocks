@@ -24,6 +24,11 @@ gets a measured time budget, and the prefill work is packed into it.
 | **Preallocated attention memory**: one KV buffer per request for its whole life (prompt + output length is known at admission) | `engine.py`, `KV` | Same values in the same layout per head; removes the per-step re-allocation and copy of the growing history, which the step log showed as decode time creeping from 89 to 145 ms. |
 | **Spike removal**: one-time warm-up of every decode batch size 1-8 and every chunk length 1-128 on synthetic tokens; Python's garbage collector paused inside `step` | `engine.py`, `warm_up`, `OptimizedEngine.step` | No numerical effect; removes one-time setup costs and collector pauses from timed steps. |
 
+**Tried and not adopted: planning the prefill budget against the next decode pass**
+(`plan_next=1`, optionally with `max_step_ms`). In the scheduler model it lowered both clocks, but
+in a 3-trial T4 comparison (`results/sweep_plan_next.json`) it was no better than the default on
+either clock, so it stays an option, switched off.
+
 **Tried and rejected: CUDA graphs.** Recording the fixed-shape parts of the forward pass failed the
 engine's bit-for-bit self-check on the T4, so they were removed. Plain batched decode (`decode_mode=batched`)
 is kept only as a comparison point because it is not exact.
