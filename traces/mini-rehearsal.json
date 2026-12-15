@@ -1,0 +1,91 @@
+{
+ "common": "Read these notes from the materials room and continue the inventory in the same format.\n",
+ "records": [
+  "A volunteer labels a blue crate with the inspection date and returns the clipboard to the desk.",
+  "The notebook describes why four measuring cups gave different readings for the same amount of sand.",
+  "The night shift records which lockers were opened and which keys are still waiting at reception.",
+  "A repair club lists three causes of a loose drawer and compares which tools each repair would require.",
+  "The newsletter summarizes a library's seed exchange and explains how to label the leftover envelopes.",
+  "An archive catalog describes a glass lantern with a square base and a small dent in its lid.",
+  "A practice log records a runner's route around a park, including the lane closed for resurfacing.",
+  "The exhibit notes describe how scraps of fabric were sorted by texture, weave and intended use."
+ ],
+ "burst": [
+  {
+   "request_id": "m0",
+   "arrival_ms": 0,
+   "prompt_tokens": 128,
+   "output_tokens": 12,
+   "topic": 0
+  },
+  {
+   "request_id": "m1",
+   "arrival_ms": 0,
+   "prompt_tokens": 256,
+   "output_tokens": 12,
+   "topic": 1
+  },
+  {
+   "request_id": "m2",
+   "arrival_ms": 40,
+   "prompt_tokens": 96,
+   "output_tokens": 12,
+   "topic": 2
+  },
+  {
+   "request_id": "m3",
+   "arrival_ms": 40,
+   "prompt_tokens": 200,
+   "output_tokens": 12,
+   "topic": 3
+  }
+ ],
+ "pressure": [
+  {
+   "request_id": "s0",
+   "arrival_ms": 0,
+   "prompt_tokens": 128,
+   "output_tokens": 24,
+   "topic": 4,
+   "steady": true
+  },
+  {
+   "request_id": "s1",
+   "arrival_ms": 0,
+   "prompt_tokens": 128,
+   "output_tokens": 24,
+   "topic": 5,
+   "steady": true
+  },
+  {
+   "request_id": "s2",
+   "arrival_ms": 0,
+   "prompt_tokens": 128,
+   "output_tokens": 24,
+   "topic": 6,
+   "steady": true
+  },
+  {
+   "request_id": "s3",
+   "arrival_ms": 0,
+   "prompt_tokens": 128,
+   "output_tokens": 24,
+   "topic": 7,
+   "steady": true
+  },
+  {
+   "request_id": "L0",
+   "arrival_ms": 0,
+   "prompt_tokens": 768,
+   "output_tokens": 8,
+   "topic": 0
+  },
+  {
+   "request_id": "L1",
+   "arrival_ms": 40,
+   "prompt_tokens": 768,
+   "output_tokens": 8,
+   "topic": 1
+  }
+ ]
+}

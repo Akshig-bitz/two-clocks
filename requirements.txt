@@ -1,0 +1,3 @@
+# The environment installed by benchmark/setup_t4.py (benchmark/requirements-t4.txt) runs the engine.
+# Only the report figures (make_figures.py) need this extra package:
+matplotlib

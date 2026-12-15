@@ -1,34 +1,124 @@
-# Drafts on Two Clocks · Participant kit
+# Drafts on Two Clocks: batched decode, layer-split prefill and a time-budget scheduler
 
-Start with the [participant problem statement](problem-statement.pdf) and the [scoring rules](evaluation.pdf). The [public workload](public-workloads.json) defines the prompts and arrivals. The [Colab notebook](colab.ipynb) prepares tokenized inputs and checks the T4 setup. Start your adapter from [submission.py](submission.py) and check the worked [synthetic token example](adapter-canary.json).
+Individual submission to the IICPC hackathon "Drafts on Two Clocks".
+Target model: Qwen2.5-1.5B (FP16) on one Colab T4. The greedy output of the target model is the
+correctness contract, so every mechanism below is built to leave the committed tokens unchanged.
 
-## Prepare the public inputs
+## The idea in one paragraph
 
-Tokenization needs only a CPU. Run these commands from the extracted kit, or use the notebook.
+A step of the engine is "decode one token for every running stream, then do some prompt
+(prefill) work". The time of that step is exactly the gap a running stream sees, and the
+prefill work done in it decides how soon new requests get their first token. The engine
+makes decoding cheap (one exactly-batched forward pass for all streams) and then makes prefill
+*divisible*: a 128-token chunk can be advanced a few decoder layers at a time. Each step
+gets a measured time budget, and the prefill work is packed into it.
+
+## Mechanisms
+
+| Mechanism | Where | Why it preserves the exact output |
+| --- | --- | --- |
+| **Exact batched decode**: one pass advances every running request; the q, o, gate, up and down projections are computed as a batch of 1-row products (`torch.bmm` with the weight shared); the k and v projections and the vocabulary projection run one row at a time; RMSNorm means are taken over groups of at most 3 rows; the new KV entries of all rows are written with one `torch._foreach_copy_` call per layer | `engine.py`, `FastQwen._lin`, `_head`, `decode` | Measured on the T4 (`tests/row_invariance.py`): a plain batched matrix product rounds every row differently from the same row alone, so plain batching flipped about 1 request in 150 at exact ties. A batch of 1-row products reproduces the batch-1 numbers exactly (`tests/exact_batching.py`); the k/v projections, the vocabulary projection and RMSNorm over 4 or more rows were found not to be, so they are split as described; attention stays per request. At warm-up the engine checks batched against one-at-a-time bit for bit and falls back to one request per pass if anything differs. |
+| **Layer-split prefill**: a 128-token chunk may run some of its 28 decoder layers in one step and the rest in later steps | `engine.py`, `FastQwen.start_prefill / run_layers / finish_prefill` | The same operations run on the same tensor shapes in the same order; only the time at which they run changes. Chunk boundaries stay at the oracle's 128 tokens. Bit-identical in `tests/test_engine_cpu.py`. |
+| **Time-budget scheduler**: each step may spend `max(gap_factor x decode time, min_step_ms)` in total (defaults 1.25 and 130 ms, chosen by a 3-trial sweep, see `results/sweep_*.json`); prefill layers fill whatever is left. With nothing decoding, prefill runs for up to `idle_ms` per step. Costs are measured at warm-up and updated during the run. | `engine.py`, `OptimizedEngine.step / _prefill` | Decides only *when* work happens. Prefill is served in arrival order. |
+| **Prefix reuse**: KV tensors at each 128-token boundary and the first token of each complete prompt are reused by later requests with the same leading blocks | `engine.py`, `_try_reuse / _remember` | A block's KV depends only on the tokens before it and the boundaries match the oracle's. Only inputs seen in the current replay are used. |
+| **Preallocated attention memory**: one KV buffer per request for its whole life (prompt + output length is known at admission) | `engine.py`, `KV` | Same values in the same layout per head; removes the per-step re-allocation and copy of the growing history, which the step log showed as decode time creeping from 89 to 145 ms. |
+| **Spike removal**: one-time warm-up of every decode batch size 1-8 and every chunk length 1-128 on synthetic tokens; Python's garbage collector paused inside `step` | `engine.py`, `warm_up`, `OptimizedEngine.step` | No numerical effect; removes one-time setup costs and collector pauses from timed steps. |
+
+**Tried and rejected: CUDA graphs.** Recording the fixed-shape parts of the forward pass failed the
+engine's bit-for-bit self-check on the T4, so they were removed. Plain batched decode (`decode_mode=batched`)
+is kept only as a comparison point because it is not exact.
+
+`FastQwen` is a hand-written forward pass for Qwen2 that calls the model's own modules with the
+same SDPA arguments that `transformers` 5.15.1 uses at batch size 1. In the CPU tests it matches
+`Qwen2ForCausalLM` within a small tolerance (the measured difference was zero); exactness on the
+T4 is checked against the oracle by `run_practice.py` and `tests/gpu_exactness.py`.
+
+Every step is logged (`engine_trace` in `results/practice.json`):
+`(time_ms, streams_decoding, decode_ms, prefill_layers, prefill_ms, step_ms)`.
+
+## Variants (`submission.py`)
+
+* `baseline` (`baseline.py`): the target-only reference from the problem statement.
+* `optimized`: all mechanisms above (`decode_mode=exact`).
+* `ablation`: identical to `optimized` except that batched decode is switched off
+  (one request per forward pass).
+
+Options can be changed from the command line, e.g. `optimized:gap_factor=3`, `optimized:min_step_ms=0`,
+`optimized:prefix_cache=0` or `optimized:gap_factor=1000` (effectively no layer splitting) or `optimized:decode_mode=batched` (plain, inexact batching, for comparison).
+
+## Reproduce the practice experiment (Colab T4)
+
+Select **Runtime -> Change runtime type -> T4 GPU**, then:
 
 ```bash
-python -m pip install -r benchmark/requirements.txt
-python benchmark/prepare_inputs.py --out public-inputs.json
+git clone https://github.com/Akshig-bitz/two-clocks.git && cd two-clocks
+python benchmark/setup_t4.py     # pinned PyTorch / Transformers, checks the T4
+python run_practice.py           # writes results/practice.json and results/practice_summary.json
 ```
 
-For GPU experiments, select one hosted Colab NVIDIA T4 and run:
+`run_practice.py` tokenizes the public workloads if `public-inputs.json` is missing, computes the
+oracle outputs, then replays baseline, optimized and ablation three times each on the Burst and
+Streaming Pressure traces and prints exact-request fraction, makespan, p95 time to first token,
+p95 worst gap and peak allocated GPU MiB per trial.
+
+## Figures for the report
 
 ```bash
-python benchmark/setup_t4.py
+python make_figures.py --run results/practice.json --out figures
 ```
 
-This script removes Colab’s potentially incompatible TorchAudio package (not required for text inference), installs the pinned requirements including TorchVision, and verifies the Qwen2 import and a CUDA tensor operation. The Colab notebook runs the same setup script. If the check fails, stop before collecting GPU timings. Implement your own target-only baseline and practice replay around the published driver contract. Choose the internal layout and tools for your engine.
+Writes `1_summary.png` (Burst p95 TTFT and Pressure p95 worst gap per variant), `2_pressure_gaps.png`
+(every gap of the steady streams over time), `3_step_log.png` (decode vs prefill time of every
+optimized step) and a `.csv` with the plotted numbers next to each.
 
-## Evaluation scope
+## Run any trace and show its timestamp records (live check)
 
-The supplied pair is for practice. Official judging uses four private traces per benchmark family, with varied valid inputs and arrivals, with a scoring split of 70 numerical / 20 report / 10 live points. Read the evaluation envelope in the problem statement and aggregation rules in the scoring document. You do not need private fixtures to prepare a valid submission.
+```bash
+python run_trace.py --trace traces/mini-rehearsal.json            # optimized engine
+python run_trace.py --trace <trace file> --baseline               # plus the baseline
+```
 
-## Submit
+The trace may be tokenized (like `public-inputs.json`) or text (like `public-workloads.json`).
+For every request it prints release time, first-commit time, time to first token, largest gap
+and whether the output matches the oracle, then the engine's counters and its step log, and
+writes `results/live.json`. `traces/mini-rehearsal.json` is our own rehearsal trace shaped like the
+live check (4 short burst requests; 4 steady streams and 2 long prompts).
 
-Make your repository public before the submission deadline. Provide the GitHub URL and commit SHA as described in the event announcement. Include the hand-typed `report.pdf`, your raw `results/practice.json` measured on a Colab T4, and a documented command to rerun the experiment.
+## Tests
 
-## References
+```bash
+python tests/test_tiny_cpu.py         # CPU: baseline, replay driver, metrics, adapter canary
+python tests/test_engine_cpu.py       # CPU: FastQwen vs HF, layer split, engines vs oracle, prefix reuse
+python tests/fuzz_cpu.py 30 0         # CPU: random traces inside the official envelope
+python tests/gpu_exactness.py         # T4: real model, random traces, every output vs the oracle
+python probe.py                       # T4: per-forward timings and numerics measurements
+python tests/row_invariance.py        # T4: which operations round differently when batched
+python tests/exact_batching.py        # T4: batch of 1-row products vs one row alone
+python tools/schedule_sim.py          # CPU: scheduler model, compares settings in seconds
+```
 
-- [Google Colab availability and usage limits](https://research.google.com/colaboratory/faq.html)
-- [Pinned Qwen2.5-1.5B target](https://huggingface.co/Qwen/Qwen2.5-1.5B/tree/8faed761d45a263340a0528343f099c05c9a4323)
-- [Pinned Qwen2.5-0.5B optional draft](https://huggingface.co/Qwen/Qwen2.5-0.5B/tree/060db6499f32faf8b98477b0a26969ef7d8b9987)
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `submission.py` | Judge adapter, exports `make_engine(context, variant)` |
+| `engine.py` | Optimized engine (`FastQwen`, `KV`, `OptimizedEngine`, `warm_up`, `verify_exact_batching`) |
+| `baseline.py` | Reference engine used for comparison |
+| `oracle.py` | Independent answer key: each request alone, 128-token chunks, greedy |
+| `replay.py` | Practice driver, timestamps and metrics |
+| `run_practice.py` | The experiment command |
+| `run_trace.py` | Run any trace and print per-request timestamp records |
+| `make_figures.py` | Report figures from a run file |
+| `traces/` | Rehearsal trace for the live check |
+| `probe.py` | Timing and numerics measurements |
+| `tools/schedule_sim.py` | Offline model of the scheduler (measured T4 costs) used to shortlist settings before GPU runs |
+| `tests/` | CPU and GPU tests |
+| `results/` | Raw outputs |
+| `docs/` | Problem statement and scoring rules from the participant kit |
+| `report.pdf` | Project report |
+
+## Credits and AI assistance
+
+The kit (problem statement, `benchmark/`, `public-workloads.json`, `adapter-canary.json`, notebook) was
+provided by IICPC. The code in this repository was written with AI assistance (Claude / Claude Code);
+see the report for the full list of contributions.
