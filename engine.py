@@ -24,7 +24,9 @@ Every mechanism here is built so that the committed tokens stay identical to the
    With `plan_next=1` the prefill budget is planned against the *next* decode pass, which is what
    ends the gap a stream sees: budget = target - est_decode(writers next step), and each prompt
    that finishes during the prefill (and so joins the next pass) uses up the extra decode time it
-   adds.  With nothing decoding it prefills for up to `idle_ms`.
+   adds.  With `finish_ms` > 0, a prompt whose last chunk would need at most that much more than the
+   budget is finished in the same step, so its first token is not pushed to the next step.
+   With nothing decoding it prefills for up to `idle_ms`.
    Prefill is served in arrival order.
 4. Prefix reuse (`prefix_cache=1`).  Attention state at every 128-token boundary and the
    first token of each complete prompt are remembered; a later request with the same leading
@@ -400,7 +402,7 @@ class _Req:
 
 class OptimizedEngine:
     def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=130.0,
-                 max_step_ms=0.0, plan_next=0,
+                 max_step_ms=0.0, plan_next=0, finish_ms=0.0,
                  chunk=PREFILL_CHUNK, prefix_cache=1, cache_tokens=32768, prewarm=1,
                  record_trace=1):
         assert decode_mode in ("exact", "batched", "single")
@@ -411,6 +413,7 @@ class OptimizedEngine:
         self.gap_factor, self.idle_ms = float(gap_factor), float(idle_ms)
         self.min_step_ms = float(min_step_ms)
         self.max_step_ms, self.plan_next = float(max_step_ms), bool(int(plan_next))
+        self.finish_ms = float(finish_ms)
         costs = warm_up(self.fast, self.max_active) if int(prewarm) else None
         self.decode_ms = dict(costs["decode_ms"]) if costs else {}
         self.layer_ms = {"full": costs["layer_ms_full"] if costs else 1.0,
@@ -545,10 +548,16 @@ class OptimizedEngine:
             per = self._est_layer(job.n)
             k = job_left = self.fast.n_layers - job.layer
             if layers > 0 or budget_ms < per * job_left:     # does not fit completely
-                k = int(max(budget_ms - spent, 0.0) // per)
-                if layers == 0:
-                    k = max(k, 1)                             # always make progress
-                k = min(k, job_left)
+                room = max(budget_ms - spent, 0.0)
+                if self.finish_ms > 0 and r.pos >= len(r.prompt) and per * job_left <= room + self.finish_ms:
+                    k = job_left        # last chunk of this prompt nearly fits: finish it now, so its
+                                        # first token comes this step instead of next (step may run
+                                        # over the budget by at most finish_ms)
+                else:
+                    k = int(room // per)
+                    if layers == 0:
+                        k = max(k, 1)                         # always make progress
+                    k = min(k, job_left)
             if k <= 0:
                 break
             ts = time.perf_counter()
