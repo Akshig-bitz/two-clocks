@@ -29,6 +29,11 @@ gets a measured time budget, and the prefill work is packed into it.
 in a 3-trial T4 comparison (`results/sweep_plan_next.json`) it was no better than the default on
 either clock, so it stays an option, switched off.
 
+**Finishing a nearly-done last prefill chunk in the same step (`finish_ms`).** On the T4 over 3 runs
+(`results/sweep_finish.json`), `finish_ms=15` cut Burst p95 TTFT from 4,086 to 3,767 ms but raised
+Pressure p95 worst gap from 177 to 189 ms (baseline 7,948 / 387 ms in the same session). The Burst
+gain is smaller than session noise on Pressure, so it stays an option, switched off.
+
 **Tried and rejected: CUDA graphs.** Recording the fixed-shape parts of the forward pass failed the
 engine's bit-for-bit self-check on the T4, so they were removed. Plain batched decode (`decode_mode=batched`)
 is kept only as a comparison point because it is not exact.
