@@ -1,0 +1,21 @@
+/content/two-clocks/tests/test_engine_cpu.py:30: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  worst = max(worst, float((ref.float() - got.float()).abs().max()))
+FastQwen vs HF (torch.float32) max |logit diff| = 0.00e+00
+FastQwen vs HF (torch.float16) max |logit diff| = 0.00e+00
+optimized(exact) {'exact_fraction': 1.0, 'makespan_ms': 148.61, 'ttft_p95_ms': 12.16, 'peak_allocated_mib': 0.0} {'steps': 44, 'decode_rounds': 41, 'decode_rows': 73, 'decode_forwards': 41, 'max_decode_batch': 3, 'prefill_chunks': 23, 'prefill_layers': 46, 'split_chunks': 0, 'prefix_hits': 0, 'full_hits': 1, 'reused_tokens': 300, 'max_step_ms': 12.159891000010248, 'decode_mode': 'exact', 'exact_batching': 'verified'}
+plain batched {'exact_fraction': 1.0, 'makespan_ms': 147.31, 'ttft_p95_ms': 12.04, 'peak_allocated_mib': 0.0} {'steps': 48, 'decode_rounds': 43, 'decode_rows': 73, 'decode_forwards': 43, 'max_decode_batch': 3, 'prefill_chunks': 23, 'prefill_layers': 46, 'split_chunks': 0, 'prefix_hits': 0, 'full_hits': 1, 'reused_tokens': 300, 'max_step_ms': 12.01763199992456, 'decode_mode': 'batched', 'exact_batching': 'verified'}
+ablation(single) {'exact_fraction': 1.0, 'makespan_ms': 153.91, 'ttft_p95_ms': 13.54, 'peak_allocated_mib': 0.0} {'steps': 40, 'decode_rounds': 37, 'decode_rows': 73, 'decode_forwards': 73, 'max_decode_batch': 1, 'prefill_chunks': 23, 'prefill_layers': 46, 'split_chunks': 0, 'prefix_hits': 0, 'full_hits': 1, 'reused_tokens': 300, 'max_step_ms': 12.569815999995626, 'decode_mode': 'single', 'exact_batching': 'verified'}
+one layer per step {'exact_fraction': 1.0, 'makespan_ms': 149.16, 'ttft_p95_ms': 12.78, 'peak_allocated_mib': 0.0} {'steps': 58, 'decode_rounds': 42, 'decode_rows': 73, 'decode_forwards': 42, 'max_decode_batch': 3, 'prefill_chunks': 23, 'prefill_layers': 46, 'split_chunks': 8, 'prefix_hits': 0, 'full_hits': 1, 'reused_tokens': 300, 'max_step_ms': 9.318686999904457, 'decode_mode': 'exact', 'exact_batching': 'verified'}
+big budget {'exact_fraction': 1.0, 'makespan_ms': 148.18, 'ttft_p95_ms': 12.13, 'peak_allocated_mib': 0.0} {'steps': 45, 'decode_rounds': 42, 'decode_rows': 73, 'decode_forwards': 42, 'max_decode_batch': 3, 'prefill_chunks': 23, 'prefill_layers': 46, 'split_chunks': 0, 'prefix_hits': 0, 'full_hits': 1, 'reused_tokens': 300, 'max_step_ms': 12.118216000089888, 'decode_mode': 'exact', 'exact_batching': 'verified'}
+pressure exact {'exact_fraction': 1.0, 'makespan_ms': 216.29, 'ttft_p95_ms': 33.6, 'peak_allocated_mib': 0.0, 'worst_gap_p95_ms': 16.81}
+pressure single {'exact_fraction': 1.0, 'makespan_ms': 235.93, 'ttft_p95_ms': 38.23, 'peak_allocated_mib': 0.0, 'worst_gap_p95_ms': 32.81}
+prefix test {} exact 1.0 hits 5 4 reused 1304 chunks 15
+prefix test {'decode_mode': 'single'} exact 1.0 hits 5 4 reused 1304 chunks 15
+prefix test {'prefix_cache': 0} exact 1.0 hits 0 0 reused 0 chunks 38
+layer-split prefill is bit-identical for k = 1, 2, 3
+exact batching self-check (torch.float32): verified
+exact batching self-check (torch.float16): verified
+  engine decode mode: exact | verified
+warm-up costs {1: 1.05, 2: 1.35, 3: 1.65, 4: 1.76, 5: 1.98, 6: 2.18, 7: 2.46, 8: 2.66} trace rows 4
+ALL OK
