@@ -86,9 +86,15 @@ def main():
     ap.add_argument("--variants", default="baseline,optimized,ablation")
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--out", default="results/practice.json")
+    ap.add_argument("--trace", default=None,
+                    help="run another workload file instead of the public pair, e.g. traces/variant-d.json")
     args = ap.parse_args()
 
-    inputs = ensure_inputs(args.inputs)
+    if args.trace:
+        from run_trace import load_trace
+        inputs = load_trace(args.trace)
+    else:
+        inputs = ensure_inputs(args.inputs)
     context = load_context()
     import transformers
     result = dict(environment=dict(gpu=torch.cuda.get_device_name(0), torch=torch.__version__,

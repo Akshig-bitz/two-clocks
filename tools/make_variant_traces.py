@@ -41,6 +41,13 @@ def main():
         # everything at once: 20 requests in the burst, 10 long prompts at the trigger
         "c": dict(burst=burst(rng, 20, [96, 128, 256, 512], (12, 24), 0),
                   pressure=pressure(rng, 40, 10, [512, 768], (8, 16), 0)),
+        # light load: few requests, so few rows decode together
+        "d": dict(burst=burst(rng, 5, [128, 256, 512], (16, 32), 80),
+                  pressure=pressure(rng, 48, 2, [768], (16, 16), 60)),
+        # trickle: arrivals spread out over seconds
+        "e": dict(burst=[dict(request_id=f"b{i}", arrival_ms=300 * i, prompt_tokens=rng.choice([128, 256, 512]),
+                              output_tokens=24, topic=rng.randrange(8)) for i in range(10)],
+                  pressure=pressure(rng, 48, 4, [512, 768], (8, 16), 900)),
     }
     for name, v in variants.items():
         path = ROOT / "traces" / f"variant-{name}.json"

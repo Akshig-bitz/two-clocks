@@ -29,10 +29,11 @@ gets a measured time budget, and the prefill work is packed into it.
 in a 3-trial T4 comparison (`results/sweep_plan_next.json`) it was no better than the default on
 either clock, so it stays an option, switched off.
 
-**Finishing a nearly-done last prefill chunk in the same step (`finish_ms`).** On the T4 over 3 runs
-(`results/sweep_finish.json`), `finish_ms=15` cut Burst p95 TTFT from 4,086 to 3,767 ms but raised
-Pressure p95 worst gap from 177 to 189 ms (baseline 7,948 / 387 ms in the same session). The Burst
-gain is smaller than session noise on Pressure, so it stays an option, switched off.
+**Tried and not adopted: finishing a nearly-done last prefill chunk in the same step**
+(`finish_ms`). On the T4 over 3 runs (`results/sweep_finish.json`), finish_ms=15 cut Burst p95 TTFT
+from 4,086 to 3,767 ms but raised Pressure p95 worst gap from 177 to 189 ms (baseline 7,948 / 387 ms
+in the same session). The Burst gain is smaller than session noise on Pressure, so it stays an
+option, switched off.
 
 **Tried and rejected: CUDA graphs.** Recording the fixed-shape parts of the forward pass failed the
 engine's bit-for-bit self-check on the T4, so they were removed. Plain batched decode (`decode_mode=batched`)
@@ -108,6 +109,7 @@ python tools/schedule_sim.py          # CPU: scheduler model, compares settings 
 python tools/diagnostics/eb_all.py    # T4: per-operation exactness of batched decode, B=2..8
 python tools/diagnostics/norm_diff.py # T4: which non-matrix steps differ when batched
 python run_trace.py --trace traces/variant-a.json --baseline   # T4: a workload unlike the public one
+python run_practice.py --trace traces/variant-d.json --variants baseline,optimized --trials 3 --out results/variant_d.json
 ```
 
 ## Files
@@ -124,7 +126,7 @@ python run_trace.py --trace traces/variant-a.json --baseline   # T4: a workload 
 | `make_figures.py` | Report figures from a run file |
 | `traces/` | Rehearsal trace for the live check |
 | `probe.py` | Timing and numerics measurements |
-| `tools/make_variant_traces.py`, `traces/variant-*.json` | Extra Burst / Pressure traces unlike the public ones, to check that gains and exactness carry over |
+| `tools/make_variant_traces.py`, `traces/variant-*.json` | Five extra Burst / Pressure workloads unlike the public ones (a: more, shorter requests; b: long prompts; c: everything at once; d: light load; e: trickle), to check that gains and exactness carry over |
 | `tools/diagnostics/` | T4 scripts that located each source of batched-vs-single differences (per-op table for B=2..8, RMSNorm) |
 | `tools/schedule_sim.py` | Offline model of the scheduler (measured T4 costs) used to shortlist settings before GPU runs |
 | `tests/` | CPU and GPU tests |
@@ -134,4 +136,5 @@ python run_trace.py --trace traces/variant-a.json --baseline   # T4: a workload 
 
 ## Credits
 
-The kit (problem statement, benchmark/, public-workloads.json, adapter-canary.json, notebook) was provided by IICPC. Contributions, reused code and the tools used are listed in the report.
+The kit (problem statement, `benchmark/`, `public-workloads.json`, `adapter-canary.json`, notebook) was
+provided by IICPC. Contributions, reused code and the tools used are listed in the report.
