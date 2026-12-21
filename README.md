@@ -102,6 +102,7 @@ python tests/test_tiny_cpu.py         # CPU: baseline, replay driver, metrics, a
 python tests/test_engine_cpu.py       # CPU: FastQwen vs HF, layer split, engines vs oracle, prefix reuse
 python tests/fuzz_cpu.py 30 0         # CPU: random traces inside the official envelope
 python tests/gpu_exactness.py         # T4: real model, random traces, every output vs the oracle
+python tools/check_canary.py          # T4: official Qwen canary (4 tokens), alone and inside a batch
 python probe.py                       # T4: per-forward timings and numerics measurements
 python tests/row_invariance.py        # T4: which operations round differently when batched
 python tests/exact_batching.py        # T4: batch of 1-row products vs one row alone
@@ -128,6 +129,7 @@ python run_practice.py --trace traces/variant-d.json --variants baseline,optimiz
 | `probe.py` | Timing and numerics measurements |
 | `tools/make_variant_traces.py`, `traces/variant-*.json` | Five extra Burst / Pressure workloads unlike the public ones (a: more, shorter requests; b: long prompts; c: everything at once; d: light load; e: trickle), to check that gains and exactness carry over |
 | `tools/diagnostics/` | T4 scripts that located each source of batched-vs-single differences (per-op table for B=2..8, RMSNorm) |
+| `qwen-canary.json`, `tools/check_canary.py` | Official Qwen canary from the organisers (4 reference tokens from a Colab T4) and the check that every variant reproduces them, alone and batched |
 | `tools/schedule_sim.py` | Offline model of the scheduler (measured T4 costs) used to shortlist settings before GPU runs |
 | `tests/` | CPU and GPU tests |
 | `results/` | Raw outputs |
@@ -136,5 +138,5 @@ python run_practice.py --trace traces/variant-d.json --variants baseline,optimiz
 
 ## Credits
 
-The kit (problem statement, `benchmark/`, `public-workloads.json`, `adapter-canary.json`, notebook) was
+The kit (problem statement, `benchmark/`, `public-workloads.json`, `adapter-canary.json`, `qwen-canary.json`, notebook) was
 provided by IICPC. Contributions, reused code and the tools used are listed in the report.
