@@ -1,0 +1,7 @@
+workload,variant,median_ms
+burst,baseline,8118.53
+burst,optimized,4431.26
+burst,ablation,7395.26
+pressure,baseline,429.06
+pressure,optimized,189.86
+pressure,ablation,461.88

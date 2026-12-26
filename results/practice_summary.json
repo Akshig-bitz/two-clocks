@@ -1,0 +1,131 @@
+{
+  "burst/baseline": [
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 12154.12133399991,
+      "ttft_p95_ms": 8110.993929999959,
+      "peak_allocated_mib": 3071.0205078125
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 11876.619065000114,
+      "ttft_p95_ms": 8118.532271000058,
+      "peak_allocated_mib": 3071.0205078125
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 12109.728012000005,
+      "ttft_p95_ms": 8506.830437000199,
+      "peak_allocated_mib": 3071.0205078125
+    }
+  ],
+  "burst/optimized": [
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 6877.928179000037,
+      "ttft_p95_ms": 4431.260690000054,
+      "peak_allocated_mib": 3105.58984375
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 6627.835993999952,
+      "ttft_p95_ms": 4303.533117999914,
+      "peak_allocated_mib": 3105.58984375
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 7099.376580999888,
+      "ttft_p95_ms": 4763.685298999926,
+      "peak_allocated_mib": 3105.58984375
+    }
+  ],
+  "burst/ablation": [
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 11636.104025000122,
+      "ttft_p95_ms": 7417.083367000041,
+      "peak_allocated_mib": 3105.58984375
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 11626.934599000151,
+      "ttft_p95_ms": 6997.686003000135,
+      "peak_allocated_mib": 3105.58984375
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 11566.551421999975,
+      "ttft_p95_ms": 7395.260924000022,
+      "peak_allocated_mib": 3105.58984375
+    }
+  ],
+  "pressure/baseline": [
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 14226.684925999962,
+      "ttft_p95_ms": 12774.838005999836,
+      "peak_allocated_mib": 3080.7548828125,
+      "worst_gap_p95_ms": 397.69174699995347
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 14218.172267,
+      "ttft_p95_ms": 12802.78739000013,
+      "peak_allocated_mib": 3080.7548828125,
+      "worst_gap_p95_ms": 458.66667000018424
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 14142.439785000079,
+      "ttft_p95_ms": 12723.023511999909,
+      "peak_allocated_mib": 3080.7548828125,
+      "worst_gap_p95_ms": 429.06450200007384
+    }
+  ],
+  "pressure/optimized": [
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 8887.95045400002,
+      "ttft_p95_ms": 7626.54432999997,
+      "peak_allocated_mib": 3186.43359375,
+      "worst_gap_p95_ms": 204.428266999912
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 8144.181367000101,
+      "ttft_p95_ms": 6788.330323999926,
+      "peak_allocated_mib": 3186.43359375,
+      "worst_gap_p95_ms": 157.03609599995616
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 8836.462029000131,
+      "ttft_p95_ms": 7368.1967369999165,
+      "peak_allocated_mib": 3186.43359375,
+      "worst_gap_p95_ms": 189.85859200006416
+    }
+  ],
+  "pressure/ablation": [
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 13606.58908299979,
+      "ttft_p95_ms": 10450.846271000128,
+      "peak_allocated_mib": 3186.43359375,
+      "worst_gap_p95_ms": 477.39116200000353
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 13599.58388300015,
+      "ttft_p95_ms": 10400.425751999901,
+      "peak_allocated_mib": 3186.43359375,
+      "worst_gap_p95_ms": 449.2512369999986
+    },
+    {
+      "exact_fraction": 1.0,
+      "makespan_ms": 13687.299670999892,
+      "ttft_p95_ms": 10462.26664900004,
+      "peak_allocated_mib": 3186.43359375,
+      "worst_gap_p95_ms": 461.87627200015413
+    }
+  ]
+}

@@ -13,6 +13,22 @@ makes decoding cheap (one exactly-batched forward pass for all streams) and then
 *divisible*: a 128-token chunk can be advanced a few decoder layers at a time. Each step
 gets a measured time budget, and the prefill work is packed into it.
 
+## Results (Colab T4, 26 Dec 2026, median of 3 trials)
+
+| Variant | Burst p95 TTFT (ms) | Pressure p95 worst gap (ms) | Exact requests |
+| --- | --- | --- | --- |
+| Baseline | 8119 | 429 | 100% |
+| **Optimized** | **4431 (1.83x faster)** | **190 (2.26x smaller)** | 100% |
+| Ablation (batched decode off) | 7395 | 462 | 100% |
+
+Every trial of every variant was token-exact (`results/practice_summary.json`, raw run
+`results/practice.json`, figures in `figures/`). On five extra workloads unlike the public
+ones the optimized engine is 1.70-2.60x faster on Burst and 1.63-2.39x on Pressure, with the
+same tokens as the baseline in every trial (`results/variant_summary.json`). It reproduces the
+organisers' official Qwen canary alone and inside a batch (`results/canary.txt`), passes 96/96
+random GPU exactness requests (`results/gpu_exactness.txt`), and its one-time warm-up and
+self-check take 23 s (`results/init_time.json`, limit 120 s).
+
 ## Mechanisms
 
 | Mechanism | Where | Why it preserves the exact output |
@@ -111,6 +127,7 @@ python tools/diagnostics/eb_all.py    # T4: per-operation exactness of batched d
 python tools/diagnostics/norm_diff.py # T4: which non-matrix steps differ when batched
 python run_trace.py --trace traces/variant-a.json --baseline   # T4: a workload unlike the public one
 python run_practice.py --trace traces/variant-d.json --variants baseline,optimized --trials 3 --out results/variant_d.json
+python tools/summarize_variants.py    # CPU: medians and ratios of the five extra workloads -> results/variant_summary.json
 ```
 
 ## Files
@@ -127,7 +144,7 @@ python run_practice.py --trace traces/variant-d.json --variants baseline,optimiz
 | `make_figures.py` | Report figures from a run file |
 | `traces/` | Rehearsal trace for the live check |
 | `probe.py` | Timing and numerics measurements |
-| `tools/make_variant_traces.py`, `traces/variant-*.json` | Five extra Burst / Pressure workloads unlike the public ones (a: more, shorter requests; b: long prompts; c: everything at once; d: light load; e: trickle), to check that gains and exactness carry over |
+| `tools/make_variant_traces.py`, `traces/variant-*.json` | Five extra Burst / Pressure workloads unlike the public ones (a: more, shorter requests; b: long prompts; c: everything at once; d: light load; e: trickle), to check that gains and exactness carry over; `tools/summarize_variants.py` writes `results/variant_summary.json` |
 | `tools/diagnostics/` | T4 scripts that located each source of batched-vs-single differences (per-op table for B=2..8, RMSNorm) |
 | `qwen-canary.json`, `tools/check_canary.py` | Official Qwen canary from the organisers (4 reference tokens from a Colab T4) and the check that every variant reproduces them, alone and batched |
 | `tools/schedule_sim.py` | Offline model of the scheduler (measured T4 costs) used to shortlist settings before GPU runs |

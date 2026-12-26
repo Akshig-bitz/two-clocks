@@ -122,7 +122,8 @@ def main():
                 print(f"  decode mode: {c['decode_mode']}   exact batching self-check: {c.get('exact_batching')}", flush=True)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result))
-    Path(args.out).with_name("practice_summary.json").write_text(json.dumps(summary, indent=2))
+    out = Path(args.out)                      # results/practice.json -> results/practice_summary.json
+    out.with_name(out.stem + "_summary.json").write_text(json.dumps(summary, indent=2))
     print("wrote", args.out)
 
 

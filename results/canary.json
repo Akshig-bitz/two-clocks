@@ -1,0 +1,75 @@
+{
+  "expected": [
+    16,
+    13,
+    220,
+    16
+  ],
+  "gpu": "Tesla T4",
+  "results": {
+    "oracle": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    },
+    "baseline/alone": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    },
+    "baseline/mixed": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    },
+    "optimized/alone": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    },
+    "optimized/mixed": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    },
+    "ablation/alone": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    },
+    "ablation/mixed": {
+      "tokens": [
+        16,
+        13,
+        220,
+        16
+      ],
+      "match": true
+    }
+  },
+  "all_match": true
+}

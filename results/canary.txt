@@ -1,0 +1,9 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:53,  1.44it/s]Loading weights:  19%|█▉        | 65/338 [00:00<00:02, 108.39it/s]Loading weights:  29%|██▉       | 99/338 [00:00<00:01, 130.49it/s]Loading weights:  37%|███▋      | 126/338 [00:01<00:01, 132.35it/s]Loading weights:  44%|████▍     | 148/338 [00:01<00:01, 141.85it/s]Loading weights:  50%|█████     | 169/338 [00:01<00:01, 150.94it/s]Loading weights:  56%|█████▌    | 189/338 [00:01<00:01, 144.29it/s]Loading weights:  61%|██████    | 207/338 [00:01<00:00, 141.68it/s]Loading weights:  66%|██████▋   | 224/338 [00:01<00:00, 143.46it/s]Loading weights:  72%|███████▏  | 243/338 [00:01<00:00, 151.37it/s]Loading weights:  77%|███████▋  | 260/338 [00:02<00:00, 143.47it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 150.60it/s]Loading weights:  87%|████████▋ | 295/338 [00:02<00:00, 148.96it/s]Loading weights:  93%|█████████▎| 315/338 [00:02<00:00, 157.12it/s]Loading weights:  98%|█████████▊| 332/338 [00:02<00:00, 150.14it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 132.95it/s]
+oracle            [16, 13, 220, 16]  MATCH
+baseline/alone    [16, 13, 220, 16]  MATCH
+baseline/mixed    [16, 13, 220, 16]  MATCH
+optimized/alone   [16, 13, 220, 16]  MATCH
+optimized/mixed   [16, 13, 220, 16]  MATCH
+ablation/alone    [16, 13, 220, 16]  MATCH
+ablation/mixed    [16, 13, 220, 16]  MATCH
+CANARY ALL MATCH

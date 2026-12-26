@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:23,  1.28it/s]Loading weights:  19%|█▉        | 65/338 [00:00<00:02, 98.73it/s]Loading weights:  30%|██▉       | 100/338 [00:01<00:01, 119.93it/s]Loading weights:  38%|███▊      | 127/338 [00:01<00:01, 122.79it/s]Loading weights:  44%|████▍     | 149/338 [00:01<00:01, 125.60it/s]Loading weights:  51%|█████     | 171/338 [00:01<00:01, 139.09it/s]Loading weights:  56%|█████▌    | 190/338 [00:01<00:01, 142.40it/s]Loading weights:  62%|██████▏   | 208/338 [00:01<00:00, 134.55it/s]Loading weights:  66%|██████▋   | 224/338 [00:01<00:00, 135.71it/s]Loading weights:  72%|███████▏  | 243/338 [00:02<00:00, 144.94it/s]Loading weights:  77%|███████▋  | 259/338 [00:02<00:00, 145.30it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 153.24it/s]Loading weights:  88%|████████▊ | 296/338 [00:02<00:00, 145.82it/s]Loading weights:  93%|█████████▎| 315/338 [00:02<00:00, 151.36it/s]Loading weights:  98%|█████████▊| 331/338 [00:02<00:00, 150.04it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 126.42it/s]
+differences, batched vs one row at a time (layers x trials; final_norm out of 3):
+step            B=2    B=3    B=4    B=5    B=6    B=7    B=8    
+(pre: q / pre: k,v / attention count rows: out of B x layers x trials)
+input_norm      0      0      4      5      6      7      5      
+post_attn_norm  0      0      3      3      4      6      13     
+act_fn          0      0      0      0      0      0      0      
+rope            0      0      0      0      0      0      0      
+final_norm      0      0      1      1      1      1      1      
+pre: q          0      0      0      0      0      0      0      
+pre: k,v        0      0      0      0      0      0      0      
+attention       0      0      0      0      0      0      0      

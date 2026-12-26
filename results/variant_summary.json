@@ -1,0 +1,92 @@
+{
+  "a": {
+    "burst": {
+      "requests": 16,
+      "baseline_ms": 12836.4,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 6261.4,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 2.05
+    },
+    "pressure": {
+      "requests": 10,
+      "baseline_ms": 449.7,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 188.3,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 2.39
+    }
+  },
+  "b": {
+    "burst": {
+      "requests": 10,
+      "baseline_ms": 6430.5,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 3791.2,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 1.7
+    },
+    "pressure": {
+      "requests": 12,
+      "baseline_ms": 394.1,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 182.6,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 2.16
+    }
+  },
+  "c": {
+    "burst": {
+      "requests": 20,
+      "baseline_ms": 10990.6,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 5692.2,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 1.93
+    },
+    "pressure": {
+      "requests": 14,
+      "baseline_ms": 334.9,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 204.1,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 1.64
+    }
+  },
+  "d": {
+    "burst": {
+      "requests": 5,
+      "baseline_ms": 1147.3,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 635.7,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 1.8
+    },
+    "pressure": {
+      "requests": 6,
+      "baseline_ms": 237.3,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 145.9,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 1.63
+    }
+  },
+  "e": {
+    "burst": {
+      "requests": 10,
+      "baseline_ms": 3356.6,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 1293.0,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 2.6
+    },
+    "pressure": {
+      "requests": 8,
+      "baseline_ms": 364.6,
+      "baseline_same_tokens_as_baseline": true,
+      "optimized_ms": 167.8,
+      "optimized_same_tokens_as_baseline": true,
+      "ratio": 2.17
+    }
+  }
+}
