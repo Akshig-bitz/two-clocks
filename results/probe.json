@@ -1,0 +1,88 @@
+{
+  "gpu": "Tesla T4",
+  "target_revision": "8faed761d45a263340a0528343f099c05c9a4323",
+  "decode batch1": {
+    "cpu_launch_ms": 33.696867000003294,
+    "total_ms": 35.94817400005468,
+    "gpu_kernel_ms": 17.001144999999887
+  },
+  "prefill chunk 32": {
+    "cpu_launch_ms": 39.571534999936375,
+    "total_ms": 42.01163799996266,
+    "gpu_kernel_ms": 22.39126399999989
+  },
+  "prefill chunk 64": {
+    "cpu_launch_ms": 43.54969499991057,
+    "total_ms": 46.07650899993132,
+    "gpu_kernel_ms": 24.47763699999991
+  },
+  "prefill chunk 128": {
+    "cpu_launch_ms": 58.82038200002171,
+    "total_ms": 61.33007600010387,
+    "gpu_kernel_ms": 29.49314599999995
+  },
+  "prefill chunk 256": {
+    "cpu_launch_ms": 52.832147000003715,
+    "total_ms": 56.89292599993223,
+    "gpu_kernel_ms": 55.40595900000009
+  },
+  "decode batch2 (HF)": {
+    "cpu_launch_ms": 65.15086499996414,
+    "total_ms": 67.00969099995291,
+    "gpu_kernel_ms": 19.497809000000064
+  },
+  "decode batch4 (HF)": {
+    "cpu_launch_ms": 48.7391579999894,
+    "total_ms": 50.640394999959426,
+    "gpu_kernel_ms": 21.97130399999997
+  },
+  "decode batch8 (HF)": {
+    "cpu_launch_ms": 45.25407300002371,
+    "total_ms": 47.18171100000745,
+    "gpu_kernel_ms": 27.99733199999998
+  },
+  "pipelining": {
+    "sequential_ms": 369.7718209999721,
+    "pipelined_ms": 403.54559349998453,
+    "identical": true
+  },
+  "near_ties_text": {
+    "0.0001": 0.0,
+    "0.02": 0.0,
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.25": 0.0015625
+  },
+  "near_ties_random": {
+    "0.0001": 0.0015625,
+    "0.02": 0.003125,
+    "0.05": 0.0078125,
+    "0.1": 0.0125,
+    "0.25": 0.0234375
+  },
+  "mismatch_batch1 chunk 32": {
+    "requests": 0,
+    "of": 32,
+    "tokens": 1280
+  },
+  "mismatch_batch1 chunk 64": {
+    "requests": 0,
+    "of": 32,
+    "tokens": 1280
+  },
+  "mismatch_batch1 chunk 256": {
+    "requests": 0,
+    "of": 32,
+    "tokens": 1280
+  },
+  "mismatch_batched x8 (prefill+decode)": {
+    "requests": 0,
+    "of": 32,
+    "tokens": 1280
+  },
+  "mismatch_batched x2 (prefill+decode)": {
+    "requests": 0,
+    "of": 32,
+    "tokens": 1280
+  }
+}
