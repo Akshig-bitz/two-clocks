@@ -25,6 +25,7 @@ VARIANTS = {
     "plan_next": lambda c: OptimizedEngine(c, plan_next=1, max_step_ms=160),
     "finish": lambda c: OptimizedEngine(c, finish_ms=40),
     "no_prefix": lambda c: OptimizedEngine(c, prefix_cache=0),
+    "fast_paths": lambda c: OptimizedEngine(c, fast_head=1, slice_kb=16, slice_min_rows=2),
     "plain_batched": lambda c: OptimizedEngine(c, decode_mode="batched"),
     "baseline": lambda c: BaselineEngine(c),
 }

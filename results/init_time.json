@@ -1,5 +1,8 @@
 {
-  "model_load_s": 8.367435848999776,
-  "engine_init_s": 22.930557099999987,
-  "self_check": "verified"
+  "model_load_s": 6.737293965999925,
+  "engine_init_s": 19.521349409999857,
+  "next_engine_init_s": 0.2050787490006769,
+  "self_check": "verified",
+  "head_margin": 0.25,
+  "largest_head_error": 0.015625
 }

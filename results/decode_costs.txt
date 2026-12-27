@@ -1,0 +1,33 @@
+$ python tools/diagnostics/decode_costs.py
+== 8 requests, ms per matrix (mean over 8 layers).  * = not identical to one row at a time ==
+matrix  one by one  ordinary   exact  3584 KB  3072 KB  2560 KB  2048 KB  1536 KB  1024 KB
+q            0.185     0.027  0.104    0.098    0.097    0.095    0.106    0.099    0.122 
+o            0.176     0.027  0.097    0.090    0.089    0.088    0.089    0.090    0.098 
+gate         0.933     0.126  0.893    0.564    0.536    0.536    0.524    0.538    0.532 
+up           0.938     0.127  0.895    0.557    0.544    0.531    0.529    0.531    0.531 
+down         0.918     0.126  0.865    0.674    0.592    0.610    0.604    0.591    0.866 
+
+== vocabulary projection, 8 requests ==
+  one by one 18.75 ms, quick with check 9.61 ms, ordinary batch 2.19 ms
+  largest score difference batched vs one row: 0.0156 on 192 rows, best token changed 0 times
+  share of rows whose best token leads by less than: 0.05: 5.7%, 0.1: 10.9%, 0.25: 23.4%, 0.5: 42.2%
+
+== whole decode pass, ms (in brackets: when the CPU had launched all layers) ==
+setting                              1 req       2 req       3 req       4 req       5 req       6 req       7 req       8 req   self-check
+now                              31.3 (29)   44.7 (40)   55.4 (48)   70.2 (59)   84.6 (68)   99.6 (77)  117.0 (87)  133.4 (95)   exact
+quick head                       37.1 (35)   54.9 (52)   76.6 (74)   63.0 (60)   75.3 (69)   87.7 (76)  103.1 (87)  119.5 (96)   exact
+quick head, 3584 KB              29.8 (27)   51.8 (50)   63.0 (61)   73.6 (71)   82.3 (80) 120.7 (118) 129.8 (127) 112.7 (107)   exact
+quick head, 3584 KB, not down    30.5 (28)   49.5 (47)   59.3 (57)   71.2 (68)   80.4 (77)   89.3 (86)   98.1 (95) 111.5 (105)   exact
+quick head, 3072 KB              37.3 (35)   78.8 (77)   65.7 (63)   77.7 (75)   84.6 (82)   94.5 (92) 104.2 (101) 115.9 (110)   exact
+quick head, 3072 KB, not down    30.5 (28)   50.1 (48)   60.2 (58)   71.1 (68)  100.8 (98) 115.7 (113) 141.4 (138) 111.6 (106)   exact
+quick head, 2560 KB              31.1 (29)   58.3 (56)   69.3 (67)   82.0 (80)   88.7 (86)   96.2 (93) 106.1 (103) 127.9 (122)   exact
+quick head, 2560 KB, not down    30.5 (28)   52.5 (50)   60.5 (58)   73.7 (71)   86.8 (84)   96.5 (93) 103.6 (100) 114.8 (109)   exact
+quick head, 2048 KB              30.0 (27)   64.9 (63)  101.3 (99) 111.7 (109) 136.2 (134) 106.1 (104) 112.8 (110) 124.4 (119)   exact
+quick head, 2048 KB, not down    29.9 (27)   55.5 (53)   65.5 (63)   77.0 (74)   85.5 (83)   95.4 (92) 136.1 (133) 150.0 (144)   exact
+quick head, 1536 KB              30.0 (27)   69.0 (67)   80.6 (78)   93.0 (91)   99.2 (97) 108.6 (106) 117.9 (115) 131.1 (126)   exact
+quick head, 1536 KB, not down    29.7 (27)   58.9 (57)   68.1 (66)   83.8 (81)   90.6 (88)  100.9 (98) 110.0 (107) 123.6 (118)   exact
+quick head, 1024 KB              30.9 (28)   92.8 (90) 103.0 (101) 138.1 (136)  101.6 (99) 111.0 (108) 120.1 (117) 135.2 (130)   exact
+quick head, 1024 KB, not down    29.8 (27)   70.2 (68)   76.9 (75)   91.4 (89) 132.0 (129) 145.0 (142) 120.2 (117) 130.6 (125)   exact
+
+BEST: fast_head=1
+wrote results/decode_costs.json

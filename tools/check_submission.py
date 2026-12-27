@@ -1,11 +1,12 @@
 """Pre-submission check of this repository against the problem statement (no GPU, no installs).
 
-Checks the required files, the format of results/practice.json, the report's page count, leftover
-secrets, and that everything is committed and pushed.  Run from anywhere inside the repo:
+Checks the required files, the format of results/practice.json, the report's page count and that it
+shows the results of this practice.json, leftover secrets, and that everything is committed and pushed.  Run from anywhere inside the repo:
     python tools/check_submission.py
 """
 import json
 import re
+import statistics
 import subprocess
 import sys
 import urllib.error
@@ -30,15 +31,28 @@ def git(*args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def pdf_pages(path):
+def pdf_content(path):
+    """the file plus its decompressed streams"""
     raw = path.read_bytes()
-    text = raw
-    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):     # page objects may be compressed
+    parts = [raw]
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
         try:
-            text += zlib.decompressobj().decompress(m.group(1))
+            parts.append(zlib.decompressobj().decompress(m.group(1)))
         except zlib.error:
             pass
-    return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", text))
+    return b"\n".join(parts)
+
+
+def speedups():
+    """Burst and Pressure improvement over the baseline in results/practice.json, e.g. ["2.44", "2.74"]"""
+    w = json.loads((ROOT / "results/practice.json").read_text())["workloads"]
+    rows = json.loads((ROOT / "public-workloads.json").read_text())["pressure"]
+    steady = [r["request_id"] for r in rows if r.get("steady")]
+    p95 = lambda v: sorted(v)[-(-95 * len(v) // 100) - 1]                                  # noqa: E731
+    ttft = lambda t: p95([c[0] - t["scheduled_arrival_ms"][r] for r, c in t["commit_ms"].items()])   # noqa: E731
+    gap = lambda t: p95([max(b - a for a, b in zip(c, c[1:])) for c in (t["commit_ms"][s] for s in steady)])  # noqa: E731
+    med = lambda fam, v, f: statistics.median(f(t) for t in w[fam][v]["trials"])           # noqa: E731
+    return [f"{med(fam, 'baseline', f) / med(fam, 'optimized', f):.2f}" for fam, f in (("burst", ttft), ("pressure", gap))]
 
 
 def practice_problems():
@@ -74,8 +88,12 @@ for name in ("README.md", "submission.py", "requirements.txt", "report.pdf", "re
     check((ROOT / name).is_file(), f"file {name}", "missing at this exact path")
 
 if (ROOT / "report.pdf").is_file():
-    n = pdf_pages(ROOT / "report.pdf")
+    pdf = pdf_content(ROOT / "report.pdf")
+    n = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", pdf))
     check(3 <= n <= 5, f"report.pdf has {n} pages (must be 3-5)")
+    missing = [x for x in speedups() if x.encode() not in pdf]
+    check(not missing, "report.pdf shows the speedups of results/practice.json (" + ", ".join(speedups()) + ")",
+          "is this an old report.pdf?  not found: " + ", ".join(missing))
 check("run_practice.py" in (ROOT / "README.md").read_text(encoding="utf-8"), "README gives the practice command")
 check("def make_engine(context, variant" in (ROOT / "submission.py").read_text(encoding="utf-8"),
       "submission.py exports make_engine(context, variant)")

@@ -7,37 +7,48 @@ Every mechanism here is built so that the committed tokens stay identical to the
    One pass advances every running request.  Measured on the T4: a normal batched matrix
    product rounds a row differently than the same row alone, so plain batching is NOT exact.
    A batched product of 1-row matrices (`torch.bmm` with the weight shared) IS exact for the
-   five large linear layers (q, o, gate, up, down), so they use it; k_proj and v_proj and the
-   vocabulary projection (lm_head), which were not exact that way, run one row at a time, and
-   RMSNorm takes its one sum (the mean of squares) row by row.  RMSNorm, rotary embeddings, residual adds and attention were verified
-   to be exact when batched / are computed per request.  At warm-up the engine compares a
-   batched step with one-request-at-a-time bit for bit and falls back to one request per
-   pass if anything differs.  (`decode_mode="batched"` keeps the faster, inexact variant for
-   comparison only.)
-2. Layer-split prefill.  A 128-token chunk is a pass through 28 decoder layers.  The engine
+   five large linear layers (q, o, gate, up, down), so they use it.  k_proj and v_proj were not
+   exact that way, so they run one row at a time.  RMSNorm takes its one sum (the mean of
+   squares) over at most 3 rows per call, which was exact.  Rotary embeddings, activations and
+   residual adds are element by element, and attention is computed per request.  At warm-up the
+   engine compares a batched step with one-request-at-a-time bit for bit and falls back to one
+   request per pass if anything differs.  (`decode_mode="batched"` keeps the faster, inexact
+   variant for comparison only.)
+2. Quick vocabulary projection (`fast_head=1`), part of batched decode.  The last product, hidden
+   state times vocabulary matrix, is not exact when batched either, and one row at a time it
+   took 19 of 133 ms for 8 requests.  Only its best token is needed, so one ordinary batched
+   product scores all rows.  Batched and one-row scores differ by at most 0.016 on the T4; if the
+   best token leads by more than `head_margin` = 0.25, rounding cannot change the winner.  Any
+   closer row is computed again alone, exactly like the oracle.
+3. Fewer GPU launches.  A decode step for one request spends more time launching operations than
+   computing them.  `FastQwen` does the same arithmetic as transformers' Qwen2 with fewer GPU
+   operations per layer: q and k are rotated together, and views of the attention memory are
+   made once per request.  Bit-identical to transformers (tests/bit_identical.py).
+4. Layer-split prefill.  A 128-token chunk is a pass through 28 decoder layers.  The engine
    may run only some of those layers in one step and continue in a later step.  The same
    operations run on the same shapes, so the result is bit-identical; only *when* changes.
-3. Time-budget scheduler.  The engine measures how long decode steps and prefill layers
+5. Time-budget scheduler.  The engine measures how long decode steps and prefill layers
    take and fills each step with as many prefill layers as fit into
    `gap_factor x (decode time)`, but never less than `min_step_ms` in total, so prefill is not
-   starved while only a few requests are decoding (and, if set, never more than `max_step_ms`).
-   With `plan_next=1` the prefill budget is planned against the *next* decode pass, which is what
-   ends the gap a stream sees: budget = target - est_decode(writers next step), and each prompt
-   that finishes during the prefill (and so joins the next pass) uses up the extra decode time it
-   adds.  With `finish_ms` > 0, a prompt whose last chunk would need at most that much more than the
-   budget is finished in the same step, so its first token is not pushed to the next step.
-   With nothing decoding it prefills for up to `idle_ms`.
-   Prefill is served in arrival order.
-4. Prefix reuse (`prefix_cache=1`).  Attention state at every 128-token boundary and the
+   starved while only a few requests are decoding.  With nothing decoding it prefills for up to
+   `idle_ms`.  Prefill is served in arrival order.
+6. Prefix reuse (`prefix_cache=1`).  Attention state at every 128-token boundary and the
    first token of each complete prompt are remembered; a later request with the same leading
    blocks copies them instead of recomputing.  Only inputs seen in the current replay are used.
-5. Preallocated attention memory.  Each request gets one KV buffer for its whole life
+7. Preallocated attention memory.  Each request gets one KV buffer for its whole life
    (prompt + output length is known at admission), so a decode step never re-allocates or
    copies the growing history.
-6. Spike removal.  One-time warm-up of every batch size and chunk length on synthetic tokens;
+8. Spike removal.  One-time warm-up of every batch size and chunk length on synthetic tokens;
    Python's garbage collector is paused inside `step`.
 
-`FastQwen` mirrors transformers' Qwen2 forward op-for-op (same modules, same SDPA arguments).
+Options that were tried on the T4 and are switched off:
+- `slice_kb`: cut the large weight matrices into slices that fit the GPU's 4 MB cache, so the
+  requests of a batch share one read.  Exact, and the MLP products got 30-40% faster, but the
+  extra launches made a whole pass slower for 4-6 requests and only 5-7% faster for 7-8
+  (results/decode_costs.txt).
+- `plan_next`, `max_step_ms`: plan the prefill budget against the *next* decode pass, which is what
+  ends the gap a stream sees, with a cap on the step length.
+- `finish_ms`: let a step run over its budget by this much to finish a prompt's last chunk.
 """
 from __future__ import annotations
 
@@ -51,17 +62,7 @@ import torch.nn.functional as F
 
 PREFILL_CHUNK = 128
 _WARM: dict = {}        # per process and model: measured costs and self-check result (no request data)
-
-
-def _rotate_half(x):
-    x1 = x[..., : x.shape[-1] // 2]
-    x2 = x[..., x.shape[-1] // 2:]
-    return torch.cat((-x2, x1), dim=-1)
-
-
-def _rope(q, k, cos, sin):
-    cos, sin = cos.unsqueeze(1), sin.unsqueeze(1)
-    return (q * cos) + (_rotate_half(q) * sin), (k * cos) + (_rotate_half(k) * sin)
+_SLICES: dict = {}      # per process and model: views of the fixed weights (see `_weight_slices`)
 
 
 def _repeat_kv(h, n):
@@ -86,19 +87,20 @@ def _median(xs):
 # ---------------------------------------------------------------------------------------------
 class KV:
     """One request's attention memory, allocated once: [layers, K/V, 1, kv_heads, capacity, dim].
-    K of layer l for the first L tokens is the view buf[l, 0, :, :, :L]."""
-    __slots__ = ("buf", "cap")
+    k[l] and v[l] are ready-made views of layer l, so a step only cuts them to the current length."""
+    __slots__ = ("buf", "cap", "k", "v")
 
     def __init__(self, fast, cap):
         self.cap = int(cap)
         self.buf = torch.empty((fast.n_layers, 2, 1, fast.kvh, self.cap, fast.D),
                                dtype=fast.dtype, device=fast.device)
+        self.k, self.v = self.buf[:, 0].unbind(0), self.buf[:, 1].unbind(0)
 
     def append(self, layer, k, v, at):
-        n = k.shape[2]
-        self.buf[layer, 0, :, :, at:at + n].copy_(k)
-        self.buf[layer, 1, :, :, at:at + n].copy_(v)
-        return self.buf[layer, 0, :, :, :at + n], self.buf[layer, 1, :, :, :at + n]
+        """store K and V of the tokens from position `at` on; returns K and V of all tokens so far"""
+        n, K, V = k.shape[2], self.k[layer], self.v[layer]
+        torch._foreach_copy_([K.narrow(2, at, n), V.narrow(2, at, n)], [k, v])
+        return K.narrow(2, 0, at + n), V.narrow(2, 0, at + n)
 
     def copy_prefix(self, src, n):
         self.buf[:, :, :, :, :n].copy_(src.buf[:, :, :, :, :n])
@@ -116,101 +118,154 @@ class PrefillJob:
         self.past, self.n, self.layer, self.mask = past, n, 0, mask
 
 
+class _Layer:
+    """weights of one decoder layer: (weight, bias) of each linear layer, (weight, eps) of each norm"""
+
+    def __init__(self, layer):
+        at, mlp = layer.self_attn, layer.mlp
+        self.q, self.k, self.v, self.o = [(m.weight, m.bias) for m in (at.q_proj, at.k_proj, at.v_proj, at.o_proj)]
+        self.gate, self.up, self.down = [(m.weight, m.bias) for m in (mlp.gate_proj, mlp.up_proj, mlp.down_proj)]
+        self.norm1, self.norm2 = [(m.weight, m.variance_epsilon)
+                                  for m in (layer.input_layernorm, layer.post_attention_layernorm)]
+        self.act = mlp.act_fn
+
+
 class FastQwen:
-    """Op-for-op re-implementation of Qwen2ForCausalLM.forward with per-request KV buffers."""
+    """Qwen2ForCausalLM.forward with per-request KV buffers and fewer GPU launches per layer.
+    It does the same arithmetic on the same shapes, so its numbers equal transformers' bit for bit
+    (tests/bit_identical.py).  What it leaves out are extra launches: q and k are rotated
+    together, and views of the KV buffers are made once per request instead of in every step."""
 
     def __init__(self, hf):
         inner = hf.model
         self.embed, self.norm, self.rotary = inner.embed_tokens, inner.norm, inner.rotary_emb
-        self.layers, self.lm_head = list(inner.layers), hf.lm_head
+        self.last_norm = (inner.norm.weight, inner.norm.variance_epsilon)
+        self.lm_head = hf.lm_head
+        self.layers = [_Layer(layer) for layer in inner.layers]
         self.n_layers = len(self.layers)
-        attn0 = self.layers[0].self_attn
+        attn0 = inner.layers[0].self_attn
         self.D, self.groups, self.scaling = attn0.head_dim, attn0.num_key_value_groups, attn0.scaling
         self.kvh = attn0.k_proj.out_features // self.D
         self.H = attn0.q_proj.out_features // self.D
         self.hidden = self.embed.weight.shape[1]
         self.dtype = self.embed.weight.dtype
         self.device = self.embed.weight.device
+        # weight slices (tried, off): size, fewest requests, fewest outputs per slice
+        self.slice_kb, self.slice_min_rows, self.slice_min_out = 0, 4, 64
+        self.fast_head, self.head_margin = False, 0.25  # quick vocabulary projection (see `_head_quick`)
+        self.head_rows = self.head_rechecks = 0
 
     def new_kv(self, cap):
         return KV(self, cap)
 
     # ---- shared pieces ---------------------------------------------------------------------
-    @staticmethod
-    def _lin(mod, x, exact):
+    def _weight_slices(self, lin, B):
+        """weight and bias cut into groups of output rows of at most slice_kb each, as views
+        shared by B rows (nothing is copied).  One view of everything if slicing is off."""
+        w, b = lin
+        kb = self.slice_kb if B >= self.slice_min_rows else 0
+        key = (id(w), B, kb, self.slice_min_out)
+        if key not in _SLICES:
+            n = w.shape[0]
+            if kb:
+                m = int(kb * 1024 // (w.shape[1] * w.element_size())) // 64 * 64
+                n = m if m >= self.slice_min_out else n     # too few outputs per slice: keep it whole
+            _SLICES[key] = (w, [                            # keeping w itself makes id(w) safe as a key
+                (w[a:a + n].t().unsqueeze(0).expand(B, -1, -1),
+                 None if b is None else b[a:a + n].view(1, 1, -1).expand(B, 1, -1))
+                for a in range(0, w.shape[0], n)])
+        return _SLICES[key][1]
+
+    def _lin(self, lin, x, exact):
         """linear layer.  exact=True and B>1: B one-row products in one call (bmm with the
-        weight shared), which reproduces each row's batch-1 numbers on the T4."""
+        weight shared), which reproduces each row's batch-1 numbers on the T4.
+        A large weight matrix does not fit in the GPU's 4 MB cache, so each of the B products
+        reads it from GPU memory again.  With slice_kb set, the matrix is used in cache-sized
+        slices: all B rows use one slice before the next one is read.  Every output is still the
+        same one-row product; only the order of memory reads changes."""
         B = x.shape[0]
         if not exact or B == 1:
-            return mod(x)
-        wt = mod.weight.t().unsqueeze(0).expand(B, -1, -1)
-        if mod.bias is not None:
-            return torch.baddbmm(mod.bias.view(1, 1, -1).expand(B, 1, -1), x, wt)
-        return torch.bmm(x, wt)
+            return F.linear(x, *lin)
+        ys = [torch.bmm(x, w) if b is None else torch.baddbmm(b, x, w)
+              for w, b in self._weight_slices(lin, B)]
+        return ys[0] if len(ys) == 1 else torch.cat(ys, -1)
 
     @staticmethod
-    def _rows(mod, x, exact):
+    def _rows(lin, x, exact):
         """linear layer one row at a time (exact by definition).  Used for k_proj and v_proj:
         measured on the T4, their batched one-row products were NOT always exact."""
         if not exact or x.shape[0] == 1:
-            return mod(x)
-        return torch.cat([mod(x[i:i + 1]) for i in range(x.shape[0])], 0)
+            return F.linear(x, *lin)
+        return torch.cat([F.linear(row, *lin) for row in x.split(1)], 0)
 
     NORM_GROUP = 3      # rows per mean-of-squares call; measured exact on the T4 for 1-3 rows
 
-    def _norm(self, mod, x, exact):
+    def _norm(self, norm, x, exact):
         """RMSNorm exactly as transformers computes it.  exact=True and B>1: the one sum in it
         (the mean of squares) is taken for at most NORM_GROUP rows per call; measured on the T4,
         a mean over 4 or more rows is added up in a different order than over one row, while
         1-3 rows match.  Everything else is element by element."""
-        B = x.shape[0]
-        if not exact or B == 1:
-            return mod(x)
-        dt = x.dtype
+        weight, eps = norm
         h = x.to(torch.float32)
         sq = h.pow(2)
-        g = max(1, int(self.NORM_GROUP))
-        var = torch.cat([sq[i:i + g].mean(-1, keepdim=True) for i in range(0, B, g)], 0)
-        h = h * torch.rsqrt(var + mod.variance_epsilon)
-        return mod.weight * h.to(dt)
+        if exact and x.shape[0] > self.NORM_GROUP:
+            var = torch.cat([g.mean(-1, keepdim=True) for g in sq.split(self.NORM_GROUP)], 0)
+        else:
+            var = sq.mean(-1, keepdim=True)
+        return weight * (h * torch.rsqrt(var + eps)).to(x.dtype)
 
     def _embed_rope(self, ids, pos):
+        """embeddings, and cos / sin of the rotary positions, shaped [B, n, 1, dim].  The first
+        half of sin is negated here, once per pass, instead of negating half of q and k per layer."""
         x = self.embed(ids)
         cos, sin = self.rotary(x, pos)
-        return x, cos, sin
+        half = self.D // 2
+        return x, cos.unsqueeze(2), torch.cat((-sin[..., :half], sin[..., half:]), -1).unsqueeze(2)
 
     def _pre(self, li, x, cos, sin, exact=False):
-        at = self.layers[li].self_attn
-        B, n = x.shape[0], x.shape[1]
-        h = self._norm(self.layers[li].input_layernorm, x, exact)
-        shape = (B, n, -1, self.D)
-        q = self._lin(at.q_proj, h, exact).view(shape).transpose(1, 2)
-        k = self._rows(at.k_proj, h, exact).view(shape).transpose(1, 2)
-        v = self._rows(at.v_proj, h, exact).view(shape).transpose(1, 2)
-        q, k = _rope(q, k, cos, sin)
-        return q, k, v
+        """norm, projections and rotary positions -> q, k, v as [B, heads, n, dim]"""
+        L, B, n = self.layers[li], x.shape[0], x.shape[1]
+        h = self._norm(L.norm1, x, exact)
+        q = self._lin(L.q, h, exact).view(B, n, self.H, self.D)
+        k = self._rows(L.k, h, exact).view(B, n, self.kvh, self.D)
+        v = self._rows(L.v, h, exact).view(B, n, self.kvh, self.D)
+        qk = torch.cat((q, k), 2)                       # q and k are rotated the same way: do it once
+        qk = qk * cos + torch.roll(qk, self.D // 2, -1) * sin       # roll swaps the two halves
+        q, k = qk.transpose(1, 2).split((self.H, self.kvh), 1)
+        return q, k, v.transpose(1, 2)
 
     def _post(self, li, x, a, exact=False):
-        """a: attention output in SDPA layout [B, heads, n, dim]."""
-        layer = self.layers[li]
-        B, n = x.shape[0], x.shape[1]
-        a = a.transpose(1, 2).contiguous()
-        res = x
-        x = res + self._lin(layer.self_attn.o_proj, a.reshape(B, n, -1).contiguous(), exact)
-        res = x
-        h = self._norm(layer.post_attention_layernorm, x, exact)
-        if not exact or B == 1:
-            return res + layer.mlp(h)
-        m = layer.mlp                                        # Qwen2MLP: down(act(gate(h)) * up(h))
-        return res + self._lin(m.down_proj, m.act_fn(self._lin(m.gate_proj, h, True)) * self._lin(m.up_proj, h, True), True)
+        """output projection and MLP.  a: attention output in SDPA layout [B, heads, n, dim]."""
+        L, B, n = self.layers[li], x.shape[0], x.shape[1]
+        x = x + self._lin(L.o, a.transpose(1, 2).reshape(B, n, -1), exact)
+        h = self._norm(L.norm2, x, exact)
+        return x + self._lin(L.down, L.act(self._lin(L.gate, h, exact)) * self._lin(L.up, h, exact), exact)
 
     def _head(self, x, exact=False):
-        h = self._norm(self.norm, x, exact)
+        h = self._norm(self.last_norm, x, exact)
         if exact and x.shape[0] > 1:                         # lm_head one row at a time
             logits = torch.cat([self.lm_head(h[i:i + 1]) for i in range(x.shape[0])], 0)[:, 0, :]
         else:
             logits = self.lm_head(h)[:, 0, :]
         return logits, torch.argmax(logits, dim=-1)          # lowest index wins ties
+
+    def _head_quick(self, x):
+        """the greedy tokens of B>1 rows without B separate vocabulary products -> list of ints.
+        One ordinary batched product scores all rows.  Its scores can differ from the exact
+        one-row scores in the last digits (at most a few hundredths of a logit), so its best token
+        is accepted only if it beats every other token by more than head_margin.  Any closer row
+        is computed again alone, exactly like the oracle."""
+        h = self._norm(self.last_norm, x, True)
+        z = self.lm_head(h)[:, 0, :].float()
+        best, tok = z.max(dim=-1)
+        near = (z >= (best - self.head_margin).unsqueeze(1)).sum(dim=-1)     # 1 = a clear winner
+        tok, near = torch.stack((tok, near)).tolist()                        # one host sync
+        self.head_rows += len(tok)
+        for i, n in enumerate(near):
+            if n != 1:
+                tok[i] = int(torch.argmax(self.lm_head(h[i:i + 1])[0, 0]).item())
+                self.head_rechecks += 1
+        return tok
 
     def _sdpa(self, q, K, V, past, mask=None):
         """the SDPA call transformers makes for one request (batch 1)."""
@@ -266,31 +321,40 @@ class FastQwen:
     # ---- batched decode ---------------------------------------------------------------
     @torch.inference_mode()
     def decode(self, kvs, toks, pasts, exact=True, return_logits=False):
-        """one token step for B requests at once -> LongTensor [B] of greedy next tokens.
+        """one token step for B requests at once -> list of the B greedy next tokens
+        (return_logits=True: token tensor and exact logits instead).
         exact=True: exact batching (see `_lin`, `_head`); exact=False: plain batched products."""
-        B = len(toks)
+        B, pasts = len(toks), list(pasts)
         x, cos, sin = self._embed_rope(torch.tensor([[t] for t in toks], device=self.device),
                                        torch.tensor(pasts, device=self.device).unsqueeze(1))
         for li in range(self.n_layers):
             q, k, v = self._pre(li, x, cos, sin, exact)
-            outs = []
-            if B == 1:
-                K, V = kvs[0].append(li, k, v, pasts[0])
-                outs.append(self._sdpa(q, K, V, pasts[0]))
-            else:
-                # store every request's new K and V with ONE call (plain copies, so exact),
-                # instead of two calls per request
-                dst = [kv.buf[li, 0, :, :, p:p + 1] for kv, p in zip(kvs, pasts)] + \
-                      [kv.buf[li, 1, :, :, p:p + 1] for kv, p in zip(kvs, pasts)]
-                src = [k[i:i + 1] for i in range(B)] + [v[i:i + 1] for i in range(B)]
-                torch._foreach_copy_(dst, src)
-                for i in range(B):                          # attention stays per request
-                    kb = kvs[i].buf
-                    outs.append(self._sdpa(q[i:i + 1], kb[li, 0, :, :, :pasts[i] + 1],
-                                           kb[li, 1, :, :, :pasts[i] + 1], pasts[i]))
+            K, V = [kv.k[li] for kv in kvs], [kv.v[li] for kv in kvs]
+            # store every request's new K and V with one call (plain copies, so exact)
+            torch._foreach_copy_([t.narrow(2, p, 1) for t, p in zip(K + V, pasts + pasts)],
+                                 k.split(1) + v.split(1))
+            outs = [self._sdpa(r, Ki.narrow(2, 0, p + 1), Vi.narrow(2, 0, p + 1), p)    # attention stays
+                    for r, Ki, Vi, p in zip(q.split(1), K, V, pasts)]                   # per request
             x = self._post(li, x, outs[0] if B == 1 else torch.cat(outs, 0), exact)
+        if exact and B > 1 and self.fast_head and not return_logits:
+            return self._head_quick(x)
         logits, tok = self._head(x, exact)
-        return (tok, logits) if return_logits else tok
+        return (tok, logits) if return_logits else tok.tolist()
+
+    @torch.inference_mode()
+    def head_error(self, rng, groups=8):
+        """largest difference between the batched and the one-row vocabulary scores, on
+        8 x `groups` final hidden states of a synthetic prompt."""
+        vocab = self.embed.weight.shape[0]
+        ids = [rng.randrange(min(1000, vocab // 2), vocab) for _ in range(8 * groups)]
+        job = self.start_prefill(ids, 0)
+        self.run_layers(self.new_kv(len(ids)), job, self.n_layers)
+        h = self.norm(job.x)[0].unsqueeze(1)                                 # [rows, 1, hidden]
+        worst = 0.0
+        for g in range(0, len(ids), 8):
+            one = torch.cat([self.lm_head(h[i:i + 1]) for i in range(g, g + 8)], 0)
+            worst = max(worst, float((self.lm_head(h[g:g + 8]).float() - one.float()).abs().max()))
+        return worst
 
 
 # ---------------------------------------------------------------------------------------------
@@ -331,12 +395,18 @@ def verify_exact_batching(fast, max_batch, rng, rounds=3):
 def warm_up(fast, max_batch=8, reps=3):
     """one-time, per process: verify exact batching, run every decode batch size and every
     prefill chunk length on synthetic tokens, and measure costs.  Uses no request data."""
-    key = id(fast.lm_head.weight)
+    key = (id(fast.lm_head.weight), fast.slice_kb, fast.slice_min_rows, fast.slice_min_out, fast.fast_head)
     if key in _WARM:
         return _WARM[key]
     dev, L = fast.device, fast.n_layers
     problem = verify_exact_batching(fast, max_batch, random.Random(1234))
+    if problem and fast.slice_kb:                           # try again with whole weight matrices
+        fast.slice_kb = 0
+        problem = verify_exact_batching(fast, max_batch, random.Random(1234))
     exact_ok = problem is None
+    head_err = fast.head_error(random.Random(5)) if fast.fast_head else 0.0
+    fast.head_margin = max(0.25, 8 * head_err)              # far above any rounding difference seen
+    fast.fast_head = fast.fast_head and head_err <= 0.1
     tok = 17
     base = []
     for _ in range(max_batch):
@@ -350,7 +420,7 @@ def warm_up(fast, max_batch=8, reps=3):
         for r in range(reps + 1):
             _sync(dev)
             t0 = time.perf_counter()
-            fast.decode(base[:B], [tok] * B, [64 + r] * B, exact=True).tolist()
+            fast.decode(base[:B], [tok] * B, [64 + r] * B, exact=True)
             ts.append((time.perf_counter() - t0) * 1e3)
         decode_ms[B] = _median(ts[1:])
 
@@ -377,7 +447,9 @@ def warm_up(fast, max_batch=8, reps=3):
             fast.prefill(kv, [tok] * n, past, need_logits=True)
     _sync(dev)
     _WARM[key] = dict(decode_ms=decode_ms, layer_ms_full=full, layer_ms_part=part,
-                      exact_batching="verified" if exact_ok else "failed self-check: " + problem)
+                      exact_batching="verified" if exact_ok else "failed self-check: " + problem,
+                      slice_kb=fast.slice_kb, fast_head=fast.fast_head, head_margin=fast.head_margin,
+                      head_error=head_err)
     return _WARM[key]
 
 
@@ -401,12 +473,15 @@ class _Req:
 
 
 class OptimizedEngine:
-    def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=130.0,
+    def __init__(self, context, decode_mode="exact", gap_factor=1.25, idle_ms=80.0, min_step_ms=110.0,
                  max_step_ms=0.0, plan_next=0, finish_ms=0.0,
                  chunk=PREFILL_CHUNK, prefix_cache=1, cache_tokens=32768, prewarm=1,
-                 record_trace=1):
+                 record_trace=1, fast_head=1, slice_kb=0, slice_min_rows=4, slice_min_out=64):
         assert decode_mode in ("exact", "batched", "single")
         self.fast = FastQwen(context.target)
+        self.fast.fast_head = bool(int(fast_head))
+        self.fast.slice_kb, self.fast.slice_min_rows = int(slice_kb), int(slice_min_rows)
+        self.fast.slice_min_out = int(slice_min_out)
         self.dev = context.device
         self.max_active = int(context.max_active)
         self.decode_mode, self.chunk = decode_mode, int(chunk)
@@ -419,6 +494,9 @@ class OptimizedEngine:
         self.layer_ms = {"full": costs["layer_ms_full"] if costs else 1.0,
                          "part": costs["layer_ms_part"] if costs else 0.5}
         self.exact_status = costs["exact_batching"] if costs else "not checked"
+        if costs:                                   # what the self-check allowed
+            self.fast.slice_kb, self.fast.fast_head = costs["slice_kb"], costs["fast_head"]
+            self.fast.head_margin = costs["head_margin"]
         if decode_mode == "exact" and costs and not self.exact_status == "verified":
             self.decode_mode = "single"             # never risk a wrong token: one request per pass
         self.waiting: deque[_Req] = deque()
@@ -433,7 +511,10 @@ class OptimizedEngine:
                              max_decode_batch=0, prefill_chunks=0, prefill_layers=0,
                              split_chunks=0, prefix_hits=0, full_hits=0, reused_tokens=0,
                              max_step_ms=0.0, decode_mode=self.decode_mode,
-                             exact_batching=self.exact_status)
+                             exact_batching=self.exact_status, slice_kb=self.fast.slice_kb,
+                             head_rows=0, head_rechecks=0,
+                             head_margin=self.fast.head_margin if self.fast.fast_head else None,
+                             head_error=costs["head_error"] if costs else None)
         gc.collect()
 
     # ---- cost model -----------------------------------------------------------------------
@@ -510,8 +591,7 @@ class OptimizedEngine:
         for g in groups:
             ts = time.perf_counter()
             toks = self.fast.decode([r.kv for r in g], [r.last for r in g], [r.length for r in g],
-                                    exact=self.decode_mode != "batched")
-            toks = toks.tolist()                       # one host sync per forward
+                                    exact=self.decode_mode != "batched")       # waits for the GPU
             B, dt = len(g), (time.perf_counter() - ts) * 1e3
             self.decode_ms[B] = self._ema(self.decode_ms.get(B, dt), dt)
             self.counters["decode_forwards"] += 1
@@ -520,6 +600,8 @@ class OptimizedEngine:
                 self._commit(r, t, emit)
         self.counters["decode_rounds"] += 1
         self.counters["decode_rows"] += len(dec)
+        self.counters["head_rows"] = self.fast.head_rows
+        self.counters["head_rechecks"] = self.fast.head_rechecks
         return len(dec), (time.perf_counter() - t0) * 1e3
 
     def _next_prefill(self, emit):

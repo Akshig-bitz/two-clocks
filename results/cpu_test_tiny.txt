@@ -1,5 +1,6 @@
+$ python tests/test_tiny_cpu.py
 p95 ok
 canary ok [5, 2, 0, 7]
-burst-like exact {'exact_fraction': 1.0, 'makespan_ms': 146.72, 'ttft_p95_ms': 52.3, 'peak_allocated_mib': 0.0}
-pressure exact {'exact_fraction': 1.0, 'makespan_ms': 198.56, 'ttft_p95_ms': 62.42, 'peak_allocated_mib': 0.0, 'worst_gap_p95_ms': 10.22}
+burst-like exact {'exact_fraction': 1.0, 'makespan_ms': 201.6, 'ttft_p95_ms': 88.08, 'peak_allocated_mib': 0.0}
+pressure exact {'exact_fraction': 1.0, 'makespan_ms': 258.03, 'ttft_p95_ms': 107.65, 'peak_allocated_mib': 0.0, 'worst_gap_p95_ms': 14.68}
 ALL OK

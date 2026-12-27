@@ -7,7 +7,6 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.test_tiny_cpu import rand_req, tiny_context          # noqa: E402
-from baseline import BaselineEngine                              # noqa: E402
 from engine import FastQwen, OptimizedEngine                     # noqa: E402
 from oracle import oracle_for                                    # noqa: E402
 from replay import metrics, replay                               # noqa: E402
@@ -128,7 +127,7 @@ def test_exact_batching_bitwise():
     """exact batched decode == each request alone, bit for bit (logits and K/V) where the
     hardware allows it (float32 on CPU; float16 on the T4); otherwise the engine must notice
     and fall back to one request per pass."""
-    from engine import FastQwen, verify_exact_batching, _WARM
+    from engine import FastQwen, verify_exact_batching
     for dtype in (torch.float32, torch.float16):
         ctx = tiny_context(12)
         ctx.target.to(dtype)

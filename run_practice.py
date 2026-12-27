@@ -1,6 +1,9 @@
 """Run the practice experiment on a Colab T4 and write results/practice.json.
 
-    python run_practice.py --inputs public-inputs.json --variants baseline --trials 3
+    python run_practice.py                    # baseline, optimized and ablation, 3 trials each
+
+Other variants, settings or workloads can be compared in one session, for example:
+    python run_practice.py --variants baseline,optimized,optimized:min_step_ms=0 --out results/try.json
 """
 from __future__ import annotations
 
@@ -42,7 +45,7 @@ def load_context():
 
 
 def factory_for(variant, context):
-    """variant = baseline | optimized | ablation, optionally with integer options,
+    """variant = baseline | optimized | ablation, optionally with engine options,
     e.g. optimized:gap_factor=3+idle_ms=60  (several options joined by '+', because ','
     separates variants; used to compare settings in one GPU session)."""
     name, _, opts = variant.partition(":")

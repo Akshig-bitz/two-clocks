@@ -1,13 +1,14 @@
-trace  0 burst    n=11 ok
+$ python tests/fuzz_cpu.py 12
+trace  0 burst    n=13 ok
 trace  1 pressure n=18 ok
-trace  2 burst    n= 3 ok
-trace  3 pressure n=16 ok
-trace  4 burst    n= 7 ok
-trace  5 pressure n= 6 ok
-trace  6 burst    n= 5 ok
-trace  7 pressure n= 9 ok
-trace  8 burst    n= 5 ok
-trace  9 pressure n=12 ok
-trace 10 burst    n=17 ok
-trace 11 pressure n= 7 ok
-FUZZ ALL OK (12 traces, seed 7)
+trace  2 burst    n= 8 ok
+trace  3 pressure n=20 ok
+trace  4 burst    n=12 ok
+trace  5 pressure n=22 ok
+trace  6 burst    n=11 ok
+trace  7 pressure n=19 ok
+trace  8 burst    n=16 ok
+trace  9 pressure n=11 ok
+trace 10 burst    n=18 ok
+trace 11 pressure n=23 ok
+FUZZ ALL OK (12 traces, seed 0)

@@ -1,0 +1,6 @@
+$ python tests/bit_identical.py --steps 14
+prefill, 10 prompts of 1-768 tokens: identical
+decode of one request: identical
+exact batched decode, 8 down to 2 requests: identical
+
+compared 15,801,344 scores and 78,718,976 stored K/V values: BIT-IDENTICAL to transformers

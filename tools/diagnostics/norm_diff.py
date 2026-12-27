@@ -6,7 +6,7 @@ from collections import Counter
 import torch
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from engine import FastQwen, _rope
+from engine import FastQwen
 from run_practice import load_context
 
 ctx = load_context()
@@ -27,7 +27,7 @@ with torch.inference_mode():
             fast.prefill(kv, [rng.randrange(LO, HI) for _ in range(lens[i])], 0, need_logits=False)
             x, cos, sin = fast._embed_rope(torch.tensor([[toks[i]]], device=dev), torch.tensor([[lens[i]]], device=dev))
             per = []
-            for li, layer in enumerate(fast.layers):
+            for li, layer in enumerate(m.model.layers):
                 at = layer.self_attn
                 q, k, v = fast._pre(li, x, cos, sin)
                 K, V_ = kv.append(li, k, v, lens[i])
@@ -40,7 +40,7 @@ with torch.inference_mode():
             per.append(dict(x=x))
             recs.append(per)
         for B in range(2, 9):
-            for li, layer in enumerate(fast.layers):
+            for li, layer in enumerate(m.model.layers):
                 st = lambda key: torch.cat([recs[i][li][key] for i in range(B)], 0)   # noqa: E731
                 for name, fn, key in [("input_norm", layer.input_layernorm, "x"),
                                       ("post_attn_norm", layer.post_attention_layernorm, "x1"),
@@ -49,10 +49,11 @@ with torch.inference_mode():
                     if not torch.equal(fn(xb), torch.cat([fn(xb[i:i + 1]) for i in range(B)], 0)):
                         diff[(name, B)] += 1
                 h = layer.input_layernorm(st("x"))
-                qb = h.new_zeros(B, 1, fast.H * fast.D).view(B, 1, -1, fast.D).transpose(1, 2) + 1
+                rot = lambda q, c, s: q * c + torch.roll(q, fast.D // 2, -1) * s      # as in FastQwen._pre  # noqa: E731
+                qb = (h.new_zeros(B, 1, fast.H, fast.D) + 1) * h[:, :, :1].unsqueeze(2)
                 cb, sb = st("cos"), st("sin")
-                rb, _ = _rope(qb * h[:, :, :1].unsqueeze(1), qb, cb, sb)
-                rs = torch.cat([_rope(qb[i:i+1] * h[i:i+1, :, :1].unsqueeze(1), qb[i:i+1], cb[i:i+1], sb[i:i+1])[0] for i in range(B)], 0)
+                rb = rot(qb, cb, sb)
+                rs = torch.cat([rot(qb[i:i+1], cb[i:i+1], sb[i:i+1]) for i in range(B)], 0)
                 if not torch.equal(rb, rs):
                     diff[("rope", B)] += 1
                 qb2, kb2, vb2 = fast._pre(li, st("x"), cb, sb, exact=True)

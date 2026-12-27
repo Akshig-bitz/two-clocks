@@ -2,130 +2,130 @@
   "burst/baseline": [
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 12154.12133399991,
-      "ttft_p95_ms": 8110.993929999959,
+      "makespan_ms": 11714.95057600032,
+      "ttft_p95_ms": 8430.351311000104,
       "peak_allocated_mib": 3071.0205078125
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 11876.619065000114,
-      "ttft_p95_ms": 8118.532271000058,
+      "makespan_ms": 11573.380130999794,
+      "ttft_p95_ms": 7820.7988389997445,
       "peak_allocated_mib": 3071.0205078125
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 12109.728012000005,
-      "ttft_p95_ms": 8506.830437000199,
+      "makespan_ms": 11694.108420999783,
+      "ttft_p95_ms": 7677.359352999938,
       "peak_allocated_mib": 3071.0205078125
     }
   ],
   "burst/optimized": [
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 6877.928179000037,
-      "ttft_p95_ms": 4431.260690000054,
+      "makespan_ms": 5511.14188199972,
+      "ttft_p95_ms": 3271.816653999631,
       "peak_allocated_mib": 3105.58984375
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 6627.835993999952,
-      "ttft_p95_ms": 4303.533117999914,
+      "makespan_ms": 5078.6280130000705,
+      "ttft_p95_ms": 3194.7062289998576,
       "peak_allocated_mib": 3105.58984375
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 7099.376580999888,
-      "ttft_p95_ms": 4763.685298999926,
+      "makespan_ms": 5145.659485000124,
+      "ttft_p95_ms": 3200.0792390001698,
       "peak_allocated_mib": 3105.58984375
     }
   ],
   "burst/ablation": [
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 11636.104025000122,
-      "ttft_p95_ms": 7417.083367000041,
+      "makespan_ms": 9572.90399600015,
+      "ttft_p95_ms": 6596.5264170001865,
       "peak_allocated_mib": 3105.58984375
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 11626.934599000151,
-      "ttft_p95_ms": 6997.686003000135,
+      "makespan_ms": 9897.521855999912,
+      "ttft_p95_ms": 6717.453954999892,
       "peak_allocated_mib": 3105.58984375
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 11566.551421999975,
-      "ttft_p95_ms": 7395.260924000022,
+      "makespan_ms": 9939.402274999793,
+      "ttft_p95_ms": 6642.931173999623,
       "peak_allocated_mib": 3105.58984375
     }
   ],
   "pressure/baseline": [
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 14226.684925999962,
-      "ttft_p95_ms": 12774.838005999836,
+      "makespan_ms": 13614.508379000199,
+      "ttft_p95_ms": 12232.714326999794,
       "peak_allocated_mib": 3080.7548828125,
-      "worst_gap_p95_ms": 397.69174699995347
+      "worst_gap_p95_ms": 400.64385999994556
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 14218.172267,
-      "ttft_p95_ms": 12802.78739000013,
+      "makespan_ms": 13471.152329000233,
+      "ttft_p95_ms": 12101.909436999758,
       "peak_allocated_mib": 3080.7548828125,
-      "worst_gap_p95_ms": 458.66667000018424
+      "worst_gap_p95_ms": 431.9022499998937
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 14142.439785000079,
-      "ttft_p95_ms": 12723.023511999909,
+      "makespan_ms": 13538.633328999822,
+      "ttft_p95_ms": 12174.580682999785,
       "peak_allocated_mib": 3080.7548828125,
-      "worst_gap_p95_ms": 429.06450200007384
+      "worst_gap_p95_ms": 386.07740100042065
     }
   ],
   "pressure/optimized": [
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 8887.95045400002,
-      "ttft_p95_ms": 7626.54432999997,
+      "makespan_ms": 7046.586260999902,
+      "ttft_p95_ms": 5866.615757999934,
       "peak_allocated_mib": 3186.43359375,
-      "worst_gap_p95_ms": 204.428266999912
+      "worst_gap_p95_ms": 146.1183390001679
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 8144.181367000101,
-      "ttft_p95_ms": 6788.330323999926,
+      "makespan_ms": 6515.626175000307,
+      "ttft_p95_ms": 5374.967525999946,
       "peak_allocated_mib": 3186.43359375,
-      "worst_gap_p95_ms": 157.03609599995616
+      "worst_gap_p95_ms": 135.06327100003546
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 8836.462029000131,
-      "ttft_p95_ms": 7368.1967369999165,
+      "makespan_ms": 7071.30426599997,
+      "ttft_p95_ms": 5927.475547999929,
       "peak_allocated_mib": 3186.43359375,
-      "worst_gap_p95_ms": 189.85859200006416
+      "worst_gap_p95_ms": 162.82051500002126
     }
   ],
   "pressure/ablation": [
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 13606.58908299979,
-      "ttft_p95_ms": 10450.846271000128,
+      "makespan_ms": 11816.046181000274,
+      "ttft_p95_ms": 8363.463429000003,
       "peak_allocated_mib": 3186.43359375,
-      "worst_gap_p95_ms": 477.39116200000353
+      "worst_gap_p95_ms": 414.9828790000356
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 13599.58388300015,
-      "ttft_p95_ms": 10400.425751999901,
+      "makespan_ms": 11585.774216000118,
+      "ttft_p95_ms": 8221.454165999912,
       "peak_allocated_mib": 3186.43359375,
-      "worst_gap_p95_ms": 449.2512369999986
+      "worst_gap_p95_ms": 344.8346449999917
     },
     {
       "exact_fraction": 1.0,
-      "makespan_ms": 13687.299670999892,
-      "ttft_p95_ms": 10462.26664900004,
+      "makespan_ms": 11056.229780999729,
+      "ttft_p95_ms": 8074.3072740000025,
       "peak_allocated_mib": 3186.43359375,
-      "worst_gap_p95_ms": 461.87627200015413
+      "worst_gap_p95_ms": 309.23404699979073
     }
   ]
 }

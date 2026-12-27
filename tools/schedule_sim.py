@@ -1,21 +1,20 @@
 """Offline model of OptimizedEngine's scheduler on the two public traces.
 
-Costs are the T4 measurements from the step logs (decode time per batch size, ~1.45 ms per
+Costs are the T4 measurements from the step logs (decode time per batch size, ~1.1 ms per
 prefill layer).  It runs no model, so it is only a guide: it was used to shortlist settings,
 and the final choice was made by 3-trial runs on the T4 (results/sweep_*.json).
 Usage: python tools/schedule_sim.py
 """
-import json, math, sys
+import json, math
 from pathlib import Path
 W = json.load(open(Path(__file__).resolve().parent.parent / 'public-workloads.json'))
-DEC = {1: 35, 2: 54, 3: 67, 4: 78, 5: 92, 6: 108, 7: 126, 8: 146}
-LAYER, NL, CH = 1.45, 28, 128
+DEC = {1: 30, 2: 42, 3: 56, 4: 65, 5: 80, 6: 94, 7: 105, 8: 117}
+LAYER, NL, CH = 1.1, 28, 128
 
 def run(reqs, pressure, policy, order='fifo', admit_hits=False, v2=None):
     t, done_ids, commits = 0.0, set(), {r['request_id']: [] for r in reqs}
     steady = [r['request_id'] for r in reqs if r.get('steady')]
     trig = None
-    pending = sorted(reqs, key=lambda r: (r['arrival_ms'] if (not pressure or r.get('steady')) else 1e18, reqs.index(r)))
     waiting, active = [], []
     finished_full, prefix_avail = {}, {}   # (topic,len)->ready ; topic->max prefix len computed
     arr = {}
@@ -114,8 +113,9 @@ def plan(g, floor=0.0, cap=1e9):
 if __name__ == '__main__':
     rows = [('gap_factor 2', dict(policy=gf(2))), ('gap_factor 1.5', dict(policy=gf(1.5))),
             ('gap_factor 1.25', dict(policy=gf(1.25))),
+            ('1.25 + min 90 ms', dict(policy=gf(1.25, 90))),
+            ('1.25 + min 110 ms (default)', dict(policy=gf(1.25, 110))),
             ('1.25 + min 130 ms', dict(policy=gf(1.25, 130))),
-            ('1.25 + min 150 ms', dict(policy=gf(1.25, 150))),
             ('plan_next, min 130', dict(policy=None, v2=plan(1.25, 130))),
             ('plan_next, min 130, max 160', dict(policy=None, v2=plan(1.25, 130, 160)))]
     for name, kw in rows:

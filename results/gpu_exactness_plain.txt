@@ -1,0 +1,12 @@
+$ python tests/gpu_exactness.py --traces 5 --variants optimized:decode_mode=batched --out results/gpu_exactness_plain.json
+trace 0: 12 requests checked
+trace 1: 12 requests checked
+MISMATCH {'trace': 2, 'variant': 'optimized:decode_mode=batched', 'request': 'g4', 'prompt_len': 166, 'first_diff': 4, 'oracle_top2_gap': 0.0078125}
+trace 2: 12 requests checked
+MISMATCH {'trace': 3, 'variant': 'optimized:decode_mode=batched', 'request': 'g8', 'prompt_len': 9, 'first_diff': 22, 'oracle_top2_gap': 0.0}
+trace 3: 12 requests checked
+trace 4: 12 requests checked
+
+58/60 request outputs exact
+smallest oracle top-2 gaps in the last trace: [0.0, 0.0156, 0.0312, 0.0781, 0.1406]
+wrote results/gpu_exactness_plain.json

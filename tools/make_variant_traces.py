@@ -2,11 +2,15 @@
 engine's gains and exactness are not specific to the public workload (the judges also use a private
 set).  They use the public text records, so `run_trace.py` tokenizes them like the public trace.
 
-Usage:   python tools/make_variant_traces.py            (writes traces/variant-*.json)
+The committed traces use seed 2027 and were made after the engine's settings were final.  (Seed 2026
+made the ones used while the engine was being developed; they are in the git history.)
+
+Usage:   python tools/make_variant_traces.py [seed]     (writes traces/variant-*.json)
 Then:    python run_trace.py --trace traces/variant-a.json --baseline --out results/live_variant_a.json
 """
 import json
 import random
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,16 +28,17 @@ def pressure(rng, steady_out, n_long, long_choices, long_out, spread_ms):
     reqs += [dict(request_id=f"p{i}", arrival_ms=rng.randrange(0, spread_ms + 1, 20),
                   prompt_tokens=rng.choice(long_choices), output_tokens=rng.randint(*long_out),
                   topic=rng.randrange(8)) for i in range(n_long)]
+    reqs[4]["arrival_ms"] = 0                       # as in the brief: one long request at the trigger
     return reqs
 
 
 def main():
     public = json.loads((ROOT / "public-workloads.json").read_text())
     base = {"common": public["common"], "records": public["records"]}
-    rng = random.Random(2026)
+    rng = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 2027)
     variants = {
-        # more, shorter requests arriving over a longer window, longer answers
-        "a": dict(burst=burst(rng, 16, [64, 128, 192, 256, 384], (16, 40), 400),
+        # more, shorter requests of any length arriving over a longer window, longer answers
+        "a": dict(burst=burst(rng, 16, range(40, 400), (16, 40), 400),
                   pressure=pressure(rng, 48, 6, [384, 512, 640], (8, 24), 200)),
         # fewer, longer prompts; long requests trickle in over 600 ms
         "b": dict(burst=burst(rng, 10, [256, 512, 640, 768], (8, 32), 160),

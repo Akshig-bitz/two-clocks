@@ -1,0 +1,22 @@
+{
+  "checked": 60,
+  "wrong": 2,
+  "mismatches": [
+    {
+      "trace": 2,
+      "variant": "optimized:decode_mode=batched",
+      "request": "g4",
+      "prompt_len": 166,
+      "first_diff": 4,
+      "oracle_top2_gap": 0.0078125
+    },
+    {
+      "trace": 3,
+      "variant": "optimized:decode_mode=batched",
+      "request": "g8",
+      "prompt_len": 9,
+      "first_diff": 22,
+      "oracle_top2_gap": 0.0
+    }
+  ]
+}

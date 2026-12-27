@@ -1,7 +1,7 @@
 """Per-operation exactness on the T4: for every linear layer, is a batch of B=2..8 rows computed
 as 1-row products (bmm) bit-identical to each row alone?  Then a full exact decode, batched vs alone.
 Usage (Colab T4, repo root):  python tools/diagnostics/eb_all.py"""
-import json, sys, random
+import sys, random
 import torch
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]

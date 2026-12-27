@@ -1,9 +1,13 @@
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:07,  1.36it/s]Loading weights:  19%|█▉        | 65/338 [00:00<00:02, 103.21it/s]Loading weights:  29%|██▉       | 99/338 [00:01<00:01, 124.57it/s]Loading weights:  37%|███▋      | 126/338 [00:01<00:01, 128.13it/s]Loading weights:  44%|████▍     | 148/338 [00:01<00:01, 140.60it/s]Loading weights:  50%|█████     | 169/338 [00:01<00:01, 150.23it/s]Loading weights:  56%|█████▌    | 189/338 [00:01<00:01, 130.37it/s]Loading weights:  61%|██████    | 207/338 [00:01<00:00, 135.79it/s]Loading weights:  66%|██████▋   | 224/338 [00:01<00:00, 139.36it/s]Loading weights:  72%|███████▏  | 243/338 [00:02<00:00, 145.17it/s]Loading weights:  77%|███████▋  | 259/338 [00:02<00:00, 137.38it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 148.09it/s]Loading weights:  87%|████████▋ | 295/338 [00:02<00:00, 142.74it/s]Loading weights:  93%|█████████▎| 315/338 [00:02<00:00, 142.60it/s]Loading weights:  98%|█████████▊| 330/338 [00:02<00:00, 125.85it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 125.14it/s]
+$ python tests/gpu_exactness.py --traces 8
 trace 0: 12 requests checked
 trace 1: 12 requests checked
 trace 2: 12 requests checked
 trace 3: 12 requests checked
+trace 4: 12 requests checked
+trace 5: 12 requests checked
+trace 6: 12 requests checked
+trace 7: 12 requests checked
 
-96/96 request outputs exact
-smallest oracle top-2 gaps in the last trace: [0.0, 0.0, 0.0312, 0.0312, 0.0312]
+192/192 request outputs exact
+smallest oracle top-2 gaps in the last trace: [0.0312, 0.0312, 0.0312, 0.0312, 0.0312]
 wrote results/gpu_exactness.json

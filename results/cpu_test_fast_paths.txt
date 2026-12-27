@@ -1,0 +1,8 @@
+$ python tests/test_fast_paths_cpu.py
+quick head with noisy scores: 109/109 requests exact, 422 of 1130 rows recomputed alone
+same noise without the safety margin: 14/109 requests wrong (must be more than 0)
+exact tie: lowest id wins
+weight slices of 16 KiB (2 per gate matrix): bit-identical
+weight slices of 24 KiB (2 per gate matrix): bit-identical
+fallback: slices off first, then one request per pass
+ALL OK

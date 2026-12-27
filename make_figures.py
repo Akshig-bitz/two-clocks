@@ -7,7 +7,7 @@
 2_pressure_gaps.png  every gap between consecutive tokens of the steady streams, over time,
                      one panel per variant: where the stalls happen
 3_step_log.png       the optimized engine's step log on Pressure: decode time and prefill time
-                     of every step (step time = the gap a running stream sees)
+                     of every step (the gap a running stream sees is about one step long)
 Each figure also gets a .csv with the plotted numbers (the table view).
 """
 from __future__ import annotations
@@ -108,9 +108,10 @@ def fig_gaps(run, steady, out):
         ax.scatter(xs, ys, s=10, color=color(v), edgecolors=SURFACE, linewidths=0.6, zorder=3)
         worst = max(ys)
         i = ys.index(worst)
-        ax.annotate(f"worst {worst:.0f} ms", (xs[i], worst), xytext=(6, -2), textcoords="offset points",
-                    color=INK, fontsize=9, va="center")
+        ax.annotate(f"worst {worst:.0f} ms", (xs[i], worst), xytext=(0, 6), textcoords="offset points",
+                    color=INK, fontsize=9, ha="center", va="bottom")
         ax.set_title(f"{v}  (trial 1)", loc="left")
+        ax.margins(y=0.16)                                   # room for the label above the worst gap
         ax.set_ylabel("gap (ms)")
         ax.yaxis.grid(True, color=GRID, linewidth=0.8)
         ax.set_axisbelow(True)

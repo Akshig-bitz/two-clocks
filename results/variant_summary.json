@@ -2,91 +2,91 @@
   "a": {
     "burst": {
       "requests": 16,
-      "baseline_ms": 12836.4,
+      "baseline_ms": 13475.3,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 6261.4,
+      "optimized_ms": 5163.4,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 2.05
+      "ratio": 2.61
     },
     "pressure": {
       "requests": 10,
-      "baseline_ms": 449.7,
+      "baseline_ms": 351.3,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 188.3,
+      "optimized_ms": 139.9,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 2.39
+      "ratio": 2.51
     }
   },
   "b": {
     "burst": {
       "requests": 10,
-      "baseline_ms": 6430.5,
+      "baseline_ms": 5069.0,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 3791.2,
+      "optimized_ms": 2573.0,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 1.7
+      "ratio": 1.97
     },
     "pressure": {
       "requests": 12,
-      "baseline_ms": 394.1,
+      "baseline_ms": 364.9,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 182.6,
+      "optimized_ms": 144.4,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 2.16
+      "ratio": 2.53
     }
   },
   "c": {
     "burst": {
       "requests": 20,
-      "baseline_ms": 10990.6,
+      "baseline_ms": 11531.0,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 5692.2,
+      "optimized_ms": 5168.1,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 1.93
+      "ratio": 2.23
     },
     "pressure": {
       "requests": 14,
-      "baseline_ms": 334.9,
+      "baseline_ms": 309.3,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 204.1,
+      "optimized_ms": 148.3,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 1.64
+      "ratio": 2.09
     }
   },
   "d": {
     "burst": {
       "requests": 5,
-      "baseline_ms": 1147.3,
+      "baseline_ms": 1689.7,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 635.7,
+      "optimized_ms": 660.2,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 1.8
+      "ratio": 2.56
     },
     "pressure": {
       "requests": 6,
-      "baseline_ms": 237.3,
+      "baseline_ms": 311.9,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 145.9,
+      "optimized_ms": 131.6,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 1.63
+      "ratio": 2.37
     }
   },
   "e": {
     "burst": {
       "requests": 10,
-      "baseline_ms": 3356.6,
+      "baseline_ms": 2940.0,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 1293.0,
+      "optimized_ms": 351.5,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 2.6
+      "ratio": 8.36
     },
     "pressure": {
       "requests": 8,
-      "baseline_ms": 364.6,
+      "baseline_ms": 411.5,
       "baseline_same_tokens_as_baseline": true,
-      "optimized_ms": 167.8,
+      "optimized_ms": 144.2,
       "optimized_same_tokens_as_baseline": true,
-      "ratio": 2.17
+      "ratio": 2.85
     }
   }
 }

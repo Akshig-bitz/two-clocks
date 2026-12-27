@@ -1,6 +1,7 @@
 """Judge adapter. `make_engine(context, variant)` returns a fresh engine object.
 
-optimized : exact batched decode + layer-split prefill with a time budget + prefix reuse
+optimized : exact batched decode with a quick vocabulary projection, layer-split prefill with a
+            time budget, prefix reuse
 ablation  : the same engine with ONLY batched decode switched off (one request per forward)
 """
 from __future__ import annotations

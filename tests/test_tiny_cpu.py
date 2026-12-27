@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from baseline import BaselineEngine                      # noqa: E402
 from oracle import oracle_for                            # noqa: E402
 from replay import metrics, p95, replay, warmup          # noqa: E402
-from transformers import DynamicCache, Qwen2Config, Qwen2ForCausalLM  # noqa: E402
+from transformers import Qwen2Config, Qwen2ForCausalLM   # noqa: E402
 
 
 def tiny_context(seed=0):

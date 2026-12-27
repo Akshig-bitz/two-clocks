@@ -1,71 +1,70 @@
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:06,  1.36it/s]Loading weights:  19%|█▉        | 65/338 [00:00<00:02, 101.94it/s]Loading weights:  28%|██▊       | 96/338 [00:01<00:01, 125.80it/s]Loading weights:  36%|███▌      | 122/338 [00:01<00:01, 134.84it/s]Loading weights:  43%|████▎     | 144/338 [00:01<00:01, 134.41it/s]Loading weights:  48%|████▊     | 163/338 [00:01<00:01, 125.66it/s]Loading weights:  54%|█████▍    | 183/338 [00:01<00:01, 133.88it/s]Loading weights:  59%|█████▉    | 199/338 [00:01<00:01, 134.95it/s]Loading weights:  65%|██████▍   | 219/338 [00:01<00:00, 138.58it/s]Loading weights:  70%|██████▉   | 235/338 [00:02<00:00, 124.72it/s]Loading weights:  74%|███████▎  | 249/338 [00:02<00:00, 115.90it/s]Loading weights:  78%|███████▊  | 262/338 [00:02<00:00, 119.02it/s]Loading weights:  81%|████████▏ | 275/338 [00:02<00:00, 102.18it/s]Loading weights:  85%|████████▍ | 286/338 [00:02<00:00, 93.65it/s] Loading weights:  88%|████████▊ | 296/338 [00:02<00:00, 87.51it/s]Loading weights:  91%|█████████ | 306/338 [00:02<00:00, 77.47it/s]Loading weights:  94%|█████████▍| 317/338 [00:03<00:00, 77.95it/s]Loading weights:  97%|█████████▋| 329/338 [00:03<00:00, 77.58it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 104.02it/s]
-
+$ python run_trace.py --trace traces/mini-rehearsal.json --baseline
 [burst] optimized
   request    prompt  out  released ms  1st token ms   TTFT ms  max gap ms  exact
-  m0            128   12          0.0          46.9      46.9       177.7  yes
-  m1            256   12          0.0         155.7     155.7       138.1  yes
-  m2             96   12         40.0         196.0     156.0       118.8  yes
-  m3            200   12         40.0         423.0     383.0        85.0  yes
-  summary: exact_fraction=1.00  makespan_ms=1204.88  ttft_p95_ms=383.04  peak_allocated_mib=3012.87
-  counters: steps=15, decode_rounds=14, decode_rows=44, decode_forwards=14, max_decode_batch=4, prefill_chunks=6, prefill_layers=168, split_chunks=3, prefix_hits=0, full_hits=0, reused_tokens=0, max_step_ms=131.0, decode_mode=exact, exact_batching=verified
-  step log (first 12 of 15 steps):
+  m0            128   12          0.0          33.8      33.8       132.7  yes
+  m1            256   12          0.0         123.7     123.7       119.4  yes
+  m2             96   12         40.0         156.2     116.2        86.9  yes
+  m3            200   12         40.0         266.9     226.9        77.0  yes
+  summary: exact_fraction=1.00  makespan_ms=919.14  ttft_p95_ms=226.91  peak_allocated_mib=3012.87
+  counters: steps=14, decode_rounds=13, decode_rows=44, decode_forwards=13, max_decode_batch=4, prefill_chunks=6, prefill_layers=168, split_chunks=2, prefix_hits=0, full_hits=0, reused_tokens=0, max_step_ms=111.1, decode_mode=exact, exact_batching=verified, slice_kb=0, head_rows=42, head_rechecks=5, head_margin=0.2, head_error=0.0
+  step log (first 12 of 14 steps):
          t ms  decoding  decode ms  prefill layers  prefill ms  step ms
-          0.0         0        0.0              53        79.4     81.0
-         81.0         1       35.0              70        93.8    130.6
-        211.6         3       82.1              39        48.2    131.0
-        342.7         3       69.9               6        10.5     80.4
-        423.1         4       80.7               0         0.0     80.7
-        503.8         4       79.8               0         0.0     79.8
-        583.6         4       81.0               0         0.0     81.0
-        664.7         4       80.6               0         0.0     80.6
-        745.3         4       79.9               0         0.0     79.9
-        825.2         4       79.6               0         0.0     79.6
-        904.9         4       78.9               0         0.0     78.9
-        983.8         4       85.0               0         0.0     85.0
+          0.0         0        0.0              73        79.0     81.6
+         81.6         1       28.6              71        80.7    111.1
+        192.8         3       50.3              24        23.8     74.1
+        266.9         4       60.5               0         0.0     60.5
+        327.5         4       59.8               0         0.0     59.8
+        387.3         4       60.8               0         0.0     60.9
+        448.2         4       62.4               0         0.0     62.4
+        510.6         4       76.9               0         0.0     77.0
+        587.5         4       63.1               0         0.0     63.1
+        650.6         4       63.6               0         0.0     63.7
+        714.3         4       63.6               0         0.0     63.6
+        778.0         4       61.2               0         0.0     61.3
 
 [burst] baseline
   request    prompt  out  released ms  1st token ms   TTFT ms  max gap ms  exact
-  m0            128   12          0.0          40.1      40.1       158.6  yes
-  m1            256   12          0.0         187.3     187.3       162.2  yes
-  m2             96   12         40.0         299.3     259.3       158.5  yes
-  m3            200   12         40.0         593.0     553.0       156.8  yes
-  summary: exact_fraction=1.00  makespan_ms=1834.58  ttft_p95_ms=552.95  peak_allocated_mib=3008.59
+  m0            128   12          0.0          40.2      40.2       161.4  yes
+  m1            256   12          0.0         184.0     184.0       158.8  yes
+  m2             96   12         40.0         291.4     251.4       163.9  yes
+  m3            200   12         40.0         588.7     548.7       178.8  yes
+  summary: exact_fraction=1.00  makespan_ms=1906.64  ttft_p95_ms=548.74  peak_allocated_mib=3008.59
   counters: steps=17, forwards=50, prefill_forwards=6, decode_forwards=44
 
-[pressure] optimized   trigger at 365.0 ms
+[pressure] optimized   trigger at 309.8 ms
   request    prompt  out  released ms  1st token ms   TTFT ms  max gap ms  exact
-  s0            128   24          0.0          41.1      41.1       208.2  yes (steady)
-  s1            128   24          0.0         134.5     134.5       208.2  yes (steady)
-  s2            128   24          0.0         175.0     175.0       208.2  yes (steady)
-  s3            128   24          0.0         284.7     284.7       208.2  yes (steady)
-  L0            768    8        365.0        1001.5     636.5       208.2  yes
-  L1            768    8        405.0        2123.0    1718.0       133.0  yes
-  summary: exact_fraction=1.00  makespan_ms=3190.60  ttft_p95_ms=1718.05  peak_allocated_mib=3051.37  worst_gap_p95_ms=208.17
-  counters: steps=26, decode_rounds=25, decode_rows=106, decode_forwards=25, max_decode_batch=5, prefill_chunks=16, prefill_layers=448, split_chunks=14, prefix_hits=0, full_hits=0, reused_tokens=0, max_step_ms=164.9, decode_mode=exact, exact_batching=verified
-  step log (first 12 of 26 steps):
+  s0            128   24          0.0          33.4      33.4       128.7  yes (steady)
+  s1            128   24          0.0          66.5      66.5       128.7  yes (steady)
+  s2            128   24          0.0         146.3     146.3       128.7  yes (steady)
+  s3            128   24          0.0         179.8     179.8       128.7  yes (steady)
+  L0            768    8        309.8         824.1     514.4       123.6  yes
+  L1            768    8        349.8        1404.9    1055.2       100.7  yes
+  summary: exact_fraction=1.00  makespan_ms=2218.77  ttft_p95_ms=1055.17  peak_allocated_mib=3051.37  worst_gap_p95_ms=128.69
+  counters: steps=25, decode_rounds=24, decode_rows=106, decode_forwards=24, max_decode_batch=6, prefill_chunks=16, prefill_layers=448, split_chunks=10, prefix_hits=0, full_hits=0, reused_tokens=0, max_step_ms=111.5, decode_mode=exact, exact_batching=verified, slice_kb=0, head_rows=106, head_rechecks=23, head_margin=0.2, head_error=0.0
+  step log (first 12 of 25 steps):
          t ms  decoding  decode ms  prefill layers  prefill ms  step ms
-          0.0         0        0.0              55        78.8     80.3
-         80.4         1       49.6              54        79.5    130.4
-        210.8         3       66.5               3         7.3     73.8
-        284.7         4       80.3               0         0.0     80.3
-        365.0         4       79.2              33        50.2    130.8
-        495.8         4       93.4              29        36.6    130.8
-        626.6         4       83.3              37        46.1    130.1
-        756.7         4       79.7              43        50.4    131.2
-        888.0         4       80.4              38        50.1    131.2
-       1019.2         5       92.5              38        62.7    156.1
-       1175.3         5      144.5              10        19.3    164.9
-       1340.2         5      126.2              22        35.4    161.7
+          0.0         0        0.0              69        79.6     82.2
+         82.2         2       43.9              43        53.1     97.5
+        179.8         4       65.6               0         0.0     65.6
+        245.5         4       64.3               0         0.0     64.3
+        309.8         4       60.6              45        49.5    111.5
+        421.4         4       77.1              34        33.1    111.2
+        532.6         4       63.7              44        45.5    110.4
+        643.0         4       67.2              40        42.1    109.9
+        753.0         4       62.8              40        47.0    111.0
+        864.0         5       80.5              29        29.8    111.0
+        975.0         5       81.3              27        27.7    109.8
+       1084.9         5       79.1              29        30.5    110.3
 
-[pressure] baseline   trigger at 388.7 ms
+[pressure] baseline   trigger at 268.0 ms
   request    prompt  out  released ms  1st token ms   TTFT ms  max gap ms  exact
-  s0            128   24          0.0          64.8      64.8       246.6  yes (steady)
-  s1            128   24          0.0         180.4     180.4       245.8  yes (steady)
-  s2            128   24          0.0         334.2     334.2       230.5  yes (steady)
-  s3            128   24          0.0         575.5     575.5       233.6  yes (steady)
-  L0            768    8        388.7        1756.7    1368.0       232.7  yes
-  L1            768    8        428.7        3106.1    2677.4       214.3  yes
-  summary: exact_fraction=1.00  makespan_ms=4814.71  ttft_p95_ms=2677.43  peak_allocated_mib=3049.42  worst_gap_p95_ms=246.63
+  s0            128   24          0.0          53.6      53.6       211.6  yes (steady)
+  s1            128   24          0.0         126.9     126.9       211.1  yes (steady)
+  s2            128   24          0.0         234.5     234.5       216.8  yes (steady)
+  s3            128   24          0.0         375.9     375.9       211.1  yes (steady)
+  L0            768    8        268.0        1410.7    1142.7       211.5  yes
+  L1            768    8        308.0        2636.7    2328.7       202.6  yes
+  summary: exact_fraction=1.00  makespan_ms=4243.89  ttft_p95_ms=2328.66  peak_allocated_mib=3049.42  worst_gap_p95_ms=216.79
   counters: steps=27, forwards=122, prefill_forwards=16, decode_forwards=106
 
 wrote results/live.json

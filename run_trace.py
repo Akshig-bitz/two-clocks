@@ -4,8 +4,9 @@
     python run_trace.py --trace <file> --baseline                     # also the baseline
 
 The trace file may be tokenized (like public-inputs.json: "burst" / "pressure" arrays with
-prompt_ids) or text (like public-workloads.json: "common", "records", rows with prompt_tokens),
-which is tokenized with the pinned target tokenizer.  Each workload is checked token by token
+prompt_ids) or text (like public-workloads.json: rows with topic and prompt_tokens), which is
+tokenized with the pinned target tokenizer.  One workload alone, a plain list of requests, or a
+single request (like the canary files) works too.  Each workload is checked token by token
 against the oracle; the per-request table shows when every request was released, when its first
 token was committed, its time to first token, its largest gap between tokens and whether its
 output is exact.  The engine's counters and the first steps of its step log are printed too.
@@ -22,12 +23,30 @@ from run_practice import TARGET, TARGET_REVISION, factory_for, load_context
 
 
 def load_trace(path):
+    """read a trace file -> {"burst": [...], "pressure": [...]} (only the workloads it contains)."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if "records" in data:                                   # text manifest -> tokenize
-        from transformers import AutoTokenizer
-        from benchmark.prepare_inputs import prepare
-        data = prepare(data, AutoTokenizer.from_pretrained(TARGET, revision=TARGET_REVISION))
-    return {k: v for k, v in data.items() if k in ("burst", "pressure") and v}
+    if isinstance(data, list):
+        data = {"requests": data}
+    if isinstance(data.get("workloads"), dict):
+        data = {**data, **data["workloads"]}
+    rows = lambda v: v.get("requests", []) if isinstance(v, dict) else (v or [])       # noqa: E731
+    found = {name: rows(data.get(name)) for name in ("burst", "pressure")}
+    if not any(found.values()):                             # requests without a workload name
+        plain = rows(data.get("requests")) or ([data["request"]] if "request" in data else [])
+        found["pressure" if any(r.get("steady") for r in plain) else "burst"] = plain
+    found = {name: list(reqs) for name, reqs in found.items() if reqs}
+    if not found:
+        raise SystemExit(f"{path}: no requests found (expected 'burst' and/or 'pressure' lists)")
+    if any("prompt_ids" not in r for reqs in found.values() for r in reqs):
+        from transformers import AutoTokenizer              # text rows -> tokenize like the kit
+        from benchmark.prepare_inputs import PUBLIC_DATA, prepare
+        public = json.loads(Path(PUBLIC_DATA).read_text(encoding="utf-8"))
+        text = {"common": data.get("common", public["common"]), "records": data.get("records", public["records"])}
+        found = {k: v for k, v in prepare({**text, "burst": [], "pressure": [], **found},
+                                          AutoTokenizer.from_pretrained(TARGET, revision=TARGET_REVISION)).items() if v}
+    if "pressure" in found and not any(r.get("steady") for r in found["pressure"]):
+        raise SystemExit(f"{path}: the pressure requests need \"steady\": true on the steady streams")
+    return found
 
 
 def show(name, variant, trial, requests, oracle, pressure):
